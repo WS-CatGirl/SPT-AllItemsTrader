@@ -11,8 +11,8 @@
   - 默认无限库存，沿用 SPT 的 3600 秒商人刷新节奏；不上架跳蚤市场。
   - 头像与文案支持中英双语：游戏语言为 `ch` 时显示中文，其余语言显示英文。
 - **全物品目录（按本机 4.1.6 基准数据生成）**
-  - 默认上架 **4114 个根商品**：4113 个基准物品 + 1 个自定义全钥匙 SICC，共 **5747 条物品记录**。
-  - 枪械、护甲/头盔使用默认 **整枪/整套预设**，子配件、插板、弹匣内弹药随根物品一并发货；同时每个符合条件的分项模板也都可以单独购买。
+  - 默认上架 **4114 个根商品**：4113 个基准物品 + 1 个自定义全钥匙 SICC，共 **5980 条物品记录**。
+  - 枪械、护甲/头盔使用默认 **整枪/整套预设**，子配件、插板、弹匣内弹药随根物品一并发货；未进默认装备预设的 7 件护甲另补 20 个内置锁定插板，213 个弹药包另补整组默认弹药。同时每个符合条件的分项模板也都可以单独购买。
   - 不按「任务物品」「不可购买」「不可出售」「限制丢弃」「跳蚤禁售」等标记过滤商品。
   - 不包含内容模组在运行时新增的物品，只使用随模组分发的基准 `catalog.json`。
 - **全钥匙 SICC**
@@ -91,7 +91,7 @@
 ## 价格、库存与商品生成规则
 
 1. **基础目录**：从本机 SPT 4.1.6 基准 `items.json` 生成，只收录 `_type == "Item"` 且 `_props.Prefab.path` 非空的模板（4469 个）。被排除的是 120 个 `_type=Node` 模板和 84 个 prefab 路径为空的 Item。
-2. **默认预设**：武器按 `globals.json → ItemPresets` 中有 `_encyclopedia` 的默认武器预设生成整枪树；护甲/头盔按带 `_encyclopedia` 的默认装备预设生成整套树。其余普通物品按模板生成单个根商品。目录共 4469 个根候选，其中 4113 个在默认价格下能组成完整价格。
+2. **默认预设与补全**：武器按 `globals.json → ItemPresets` 中有 `_encyclopedia` 的默认武器预设生成整枪树；护甲/头盔按带 `_encyclopedia` 的默认装备预设生成整套树。其余普通物品按模板生成单个根商品；其中没有默认预设的护甲/头盔，按槽位首个过滤器补上 `locked=true` 的内置插板（7 个根、20 个子件）；弹药包按第一个堆叠槽的默认弹种补上整组数量（213 个根、213 个子件）。目录共 4469 个根候选，其中 4113 个在默认价格下能组成完整价格。
 3. **单个模板的基准价**（按顺序取第一个非空值）：
    - `priceOverrides[模板 ID]`；
    - 基准 `prices.json`（跳蚤价表）的值；
@@ -142,16 +142,18 @@ dotnet build .\FurinaTrader.Client.csproj -c Release
 - 用 Python 将 `Server\Data\catalog.json` 与本机 4.1.6 的 `items.json`、`prices.json`、`handbook.json` 逐项核对：
   - 4469 个候选根商品与「`_type=Item` 且 prefab 路径非空」集合完全一致；
   - 每个节点模板存在、父子索引拓扑正确、节点 `basePrice` 与回退规则一致；
-  - 可完整定价的 4113 个根商品共 5746 条物品记录；全部 4469 个根商品共 6107 条记录；354 个无价根、5 个无价子件；
+  - 可完整定价的 4113 个根商品共 5979 条物品记录；全部 4469 个根商品共 6340 条记录；354 个无价根、5 个无价子件；
+  - 7 个护甲根补入的 20 个锁定插板子件与 213 个弹药包补入的 213 个弹药子件（共 233 个节点）全部有基准价，父索引与槽位正确；
   - 241 把钥匙无重复且与 Key 类后代集合一致；自定义 SICC 模板 ID、商人 ID 与基准数据无冲突；
   - `trader.json` 的 4 个忠诚等级和刷新时间、头像路径等字段已检查。
 - 未复制游戏 DLL；默认 `bin\Release\` 仅包含自建产物与 `Data\`。
 
 ### 尚未验证（必须由你本人在游戏内确认）
 
-- 没有启动游戏、启动器或 SPT 服务端做运行时测试；没有做过游戏内购买、拆开、仓库检查。
+- 开发者没有启动游戏、启动器或 SPT 服务端做运行时测试，也没有做过游戏内购买、拆开、仓库检查。
+- 用户侧运行记录（2026-12-19 本地时间）：修复 `QuestAssort` 键大小写后，服务端启动成功；日志显示客户端已请求芙宁娜的头像 `/files/trader/avatar/furina_trader.jpg` 与报价 `getTraderAssort/50a657066b26143f24f86f09`。购买、拆开、仓库检查仍未验证。
 - 客户端 Harmony 补丁在 4.1.6 的实际表现（确认窗口、取消、错误后回退的提示、SICC 被消耗后 UI 更新）尚未实机验证。
-- 与服务端、客户端和 `BlueheadsAIOTrader` 的运行时共存情况未测试；只做了静态兼容性检查。
+- 与服务端、客户端和 `BlueheadsAIOTrader` 的完整运行时共存未验证；用户侧日志显示两者在同一次启动中均成功加载，但购买/拆开等交互未专门测试。
 - 内容模组（WTT 等）新增的物品不在基准目录内，这是按需求确定的范围。
 - 高负载下 4114 个根商品的商人界面加载/滚动性能未测试。
 
@@ -159,7 +161,7 @@ dotnet build .\FurinaTrader.Client.csproj -c Release
 
 1. 启动前确认备份和安装路径正确；启动游戏后，在服务端日志里搜索 `[Furina-Trader]`，应看到 `Registered trader 50a657066b26143f24f86f09` 和 `root offers` 统计，不应出现 `Fatal error`。BepInEx 日志里应有插件加载信息。
 2. 打开商人列表，应看到「芙宁娜」（英文界面为「Furina」）、自定义头像和简介；打开后商品列表能加载。默认应约 4114 个根报价（可能随你改过的配置变化）。
-3. 抽查：一把带配件的枪（应有配件与弹匣内弹药）、一件带插板的护甲或头盔、一个带内容的容器、原版 SICC、自定义「全钥匙 SICC」、任务钥匙（如 `Quest Drugs Key`）。
+3. 抽查：一把带配件的枪（应有配件与弹匣内弹药）、一件带插板的护甲或头盔（可特别看 `item_equipment_helmet_6b47covered_winter` 等 7 件补全插板的护甲）、一个弹药包（如 `ammo_box_556x45_xx_m193ball`，应有整组弹药）、原版 SICC、自定义「全钥匙 SICC」、任务钥匙（如 `Quest Drugs Key`）。
 4. 用足够卢布购买全钥匙 SICC；默认倍率 1.0 时价格为 1,759,720 卢布。它进入仓库后右键应出现「拆开」，且没有「打开」；战局内不应出现拆开选项。
 5. 点击「拆开」→ 应弹出二次确认；取消后 SICC 仍在、没有新增钥匙。
 6. 在仓库有足够空间时确认：应收到 241 把钥匙（包括 3 把任务钥匙与 14 张钥匙卡，以及 1×2 的 `item_key_labyrinth_torch`）；所有钥匙均非 FiR；重复已有的钥匙也会补发；SICC 消失。
@@ -170,7 +172,7 @@ dotnet build .\FurinaTrader.Client.csproj -c Release
 ## 参考来源与致谢
 
 - **SPT 团队与《逃离塔科夫》/ Battlestate Games**：本机 SPT 4.1.6 的 `SPTarkov.Server.Core.dll`、`Assembly-CSharp.dll` 等运行时 DLL 与基准数据库用于核验 4.1.6 的 API；模组不包含或再分发任何游戏/SPT DLL 或原始数据文件。感谢 SPT 社区。
-- **BlueheadsAIOTrader（本机已安装的旧全物品商人）**：仅作接口用法与数据格式参考——SPT 4.1.6 自定义商人的注册方式（`TradersTable`、`TraderConfig`、`ImageRouter`、`LocaleTable` 的 transformer）、`TraderBase` / 报价表的 JSON 字段结构，以及由客户端 `SingleUseContainer` 和 `BaseItemContextInteractions.UnpackItem` 提供原版「拆开」入口的调研线索。没有复制其业务代码、专有模板/商人 ID、数据表或头像等资源；本模组不依赖它的 DLL 或数据文件。其作者、仓库 URL 与许可证尚待核实并在获得可靠来源后补充（本地安装包内没有这些元数据）。
+- **Bluehead 的 AIO Trader（AIOTrader-For-SPT；本机旧安装副本位于 BlueheadsAIOTrader）**：作者 bluehead，仓库 <https://github.com/bluehead24/AIOTrader-For-SPT>，MIT License（Copyright (c) 2025 bluehead）。参考了其 SPT 4.1.6 自定义商人的接口用法与数据格式（`TradersTable`、`TraderConfig`、`ImageRouter`、`LocaleTable` 的 transformer、`TraderBase` 与报价表字段），以及 `SingleUseContainer` / `BaseItemContextInteractions.UnpackItem` 的原版「拆开」入口线索。未进默认预设的护甲补内置锁定插板、弹药包补默认弹药的做法受其 `InsertLockedPlate` / `InsertAmmoPack` 思路启发，但本仓库的生成器直接按基准模板重新实现。没有复制其源码、商人/模板/物品 ID、数据表或头像等资源；本模组不依赖它的 DLL 或安装目录。
 - **SPT 4.1.6 本机 DLL 的只读反编译**：用于核对 `CustomItemService`、`InventoryHelper`、`InventoryController.OpenRandomLootContainer`、客户端 `SingleUseContainer` / `BaseItemContextInteractions` / `ItemUiContext` 的实际签名与行为；这些内容仅用于接口核验。
 
 ## 许可证
