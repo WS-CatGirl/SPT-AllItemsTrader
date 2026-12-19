@@ -1,0 +1,29 @@
+{
+  // Master switch. false disables the mod completely: no trader, no SICC
+  // template, no unpack handler and no offers are installed.
+  "enabled": true,
+
+  // false: sell the bundled SPT 4.1.6 baseline catalogue and baseline prices.
+  // true: rebuild the catalogue and prices from the live templates, default
+  //       presets and price tables after other mods have loaded. The All-Keys
+  //       SICC still grants the fixed baseline set of 241 keys.
+  "enable_mode_items": false,
+
+  // Base roubles price used for any item node that has no priceOverride,
+  // no price-book entry and no positive handbook price. Applied before the
+  // multiplier, just like every other base price.
+  "fallbackPrice": 30000,
+
+  // Multiplies the summed base price of a root item and all of its children.
+  "priceMultiplier": 1.0,
+
+  // Base prices in roubles before priceMultiplier (template id -> price).
+  "priceOverrides": {},
+
+  // Finite root stock (template id -> positive integer). Without an entry a
+  // root item is unlimited.
+  "stockOverrides": {},
+
+  // Root template ids to keep out of the trader's offers.
+  "excludedTemplates": []
+}

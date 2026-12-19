@@ -11,6 +11,7 @@ using FurinaTrader.Shared;
 using SPTarkov.Common.Models.Logging;
 using SPTarkov.DI.Annotations;
 using SPTarkov.Server.Core.DI;
+using SPTarkov.Server.Core.Helpers.Items;
 using SPTarkov.Server.Core.Helpers.Profile;
 using SPTarkov.Server.Core.Helpers.Server;
 using SPTarkov.Server.Core.Models.Common;
@@ -30,10 +31,11 @@ using Path = System.IO.Path;
 namespace FurinaTrader.Server;
 
 /// <summary>
-/// Entry point of the server mod. Runs at OnLoadOrder.Preload so the custom
-/// SICC template is added before profiles or the trader assort are requested.
+/// Entry point of the server mod. Runs just before TraderRegistration callbacks:
+/// other mods' Preload/GameCallbacks content and default presets are visible,
+/// while profiles and trader callbacks have not loaded yet.
 /// </summary>
-[Injectable(InjectionType.Singleton, OnLoadOrder.Preload)]
+[Injectable(InjectionType.Singleton, OnLoadOrder.TraderRegistration + 99999)]
 public sealed class ModEntry : IOnLoad
 {
     private const double UnlimitedStack = 9_999_999d;
@@ -49,6 +51,7 @@ public sealed class ModEntry : IOnLoad
     private readonly TraderConfig _traderConfig;
     private readonly InventoryHelper _inventoryHelper;
     private readonly HttpResponseUtil _httpResponseUtil;
+    private readonly PresetHelper _presetHelper;
 
     private string _dataDir = string.Empty;
     private RuntimeConfig? _config;
@@ -65,7 +68,8 @@ public sealed class ModEntry : IOnLoad
         ModHelper modHelper,
         TraderConfig traderConfig,
         InventoryHelper inventoryHelper,
-        HttpResponseUtil httpResponseUtil)
+        HttpResponseUtil httpResponseUtil,
+        PresetHelper presetHelper)
     {
         _logger = logger;
         _customItemService = customItemService;
@@ -77,6 +81,7 @@ public sealed class ModEntry : IOnLoad
         _traderConfig = traderConfig;
         _inventoryHelper = inventoryHelper;
         _httpResponseUtil = httpResponseUtil;
+        _presetHelper = presetHelper;
     }
 
     public Task OnLoadAsync(CancellationToken cancellationToken)
@@ -104,16 +109,34 @@ public sealed class ModEntry : IOnLoad
 
         _dataDir = Path.Combine(modDir, "Data");
 
-        _config = LoadConfig(Path.Combine(_dataDir, "config.json"));
+        _config = LoadConfig(Path.Combine(_dataDir, "config.jsonc"));
         if (_config is null)
         {
             _logger.Info("[Furina-Trader] Not loaded (config missing/invalid/disabled).", null);
             return;
         }
 
-        if (!LoadCatalog(out var catalog))
+        CatalogDocument? catalog;
+        if (_config.EnableModeItems)
         {
-            return;
+            _logger.Info(
+                "[Furina-Trader] Catalogue mode: runtime (enable_mode_items=true); reading live templates, default presets and prices.",
+                null);
+            catalog = new RuntimeCatalogBuilder(_templateTable, _presetHelper, _logger).Build();
+            if (catalog is null)
+            {
+                return;
+            }
+        }
+        else
+        {
+            _logger.Info(
+                "[Furina-Trader] Catalogue mode: bundled 4.1.6 baseline snapshot (enable_mode_items=false).",
+                null);
+            if (!LoadCatalog(out catalog))
+            {
+                return;
+            }
         }
 
         var sicc = LoadSiccDefinition();
@@ -236,12 +259,21 @@ public sealed class ModEntry : IOnLoad
 
         if (!raw.Enabled)
         {
+            _logger.Info(
+                "[Furina-Trader] enabled=false; mod disabled (no SICC template, trader offer or unpack handler installed).",
+                null);
             return null;
         }
 
         if (double.IsNaN(raw.PriceMultiplier) || double.IsInfinity(raw.PriceMultiplier) || raw.PriceMultiplier <= 0)
         {
             _logger.Error("[Furina-Trader] priceMultiplier must be a positive finite number; mod not loaded.", null);
+            return null;
+        }
+
+        if (double.IsNaN(raw.FallbackPrice) || double.IsInfinity(raw.FallbackPrice) || raw.FallbackPrice <= 0)
+        {
+            _logger.Error("[Furina-Trader] fallbackPrice must be a positive finite number; mod not loaded.", null);
             return null;
         }
 
@@ -296,7 +328,8 @@ public sealed class ModEntry : IOnLoad
         {
             foreach (var tpl in raw.ExcludedTemplates)
             {
-                if (!knownTemplates.Contains(tpl) && tpl != FurinaConstants.SiccTemplateId)
+                if (!knownTemplates.Contains(tpl) &&
+                    !tpl.Equals(FurinaConstants.SiccTemplateId, StringComparison.OrdinalIgnoreCase))
                 {
                     _logger.Warning($"[Furina-Trader] excludedTemplates: unknown template id '{tpl}' ignored.", null);
                     continue;
@@ -309,7 +342,9 @@ public sealed class ModEntry : IOnLoad
         return new RuntimeConfig
         {
             Enabled = true,
+            EnableModeItems = raw.EnableModeItems,
             PriceMultiplier = raw.PriceMultiplier,
+            FallbackPrice = raw.FallbackPrice,
             PriceOverrides = priceOverrides,
             StockOverrides = stockOverrides,
             ExcludedTemplates = excluded,
@@ -560,7 +595,19 @@ public sealed class ModEntry : IOnLoad
             if (!config.PriceOverrides.TryGetValue(FurinaConstants.SiccTemplateId, out basePrice) &&
                 !config.PriceOverrides.TryGetValue(FurinaConstants.OriginalSiccTemplateId, out basePrice))
             {
-                basePrice = sicc.BasePrice;
+                if (config.EnableModeItems)
+                {
+                    basePrice = RuntimeCatalogBuilder.LookupLiveBasePrice(
+                                     _templateTable,
+                                     FurinaConstants.OriginalSiccTemplateId)
+                                 ?? config.FallbackPrice;
+                }
+                else
+                {
+                    basePrice = double.IsFinite(sicc.BasePrice) && sicc.BasePrice > 0
+                        ? sicc.BasePrice
+                        : config.FallbackPrice;
+                }
             }
 
             if (TryRoundPrice(basePrice, config.PriceMultiplier, out var price))
@@ -584,7 +631,6 @@ public sealed class ModEntry : IOnLoad
         }
 
         var skippedExcluded = 0;
-        var skippedNoPrice = 0;
         var skippedBadTemplate = 0;
         var skippedBadShape = 0;
 
@@ -602,17 +648,9 @@ public sealed class ModEntry : IOnLoad
                 continue;
             }
 
-            if (!TryResolveListingBasePrice(listing, config, out var baseSum, out var why))
+            if (!TryResolveListingBasePrice(listing, config, out var baseSum))
             {
-                if (why == ListingSkipReason.MissingTemplate)
-                {
-                    skippedBadTemplate++;
-                }
-                else
-                {
-                    skippedNoPrice++;
-                }
-
+                skippedBadTemplate++;
                 continue;
             }
 
@@ -634,8 +672,11 @@ public sealed class ModEntry : IOnLoad
             rootOffers++;
         }
 
+        var mode = config.EnableModeItems ? "runtime" : "baseline";
         _logger.Info(
-            $"[Furina-Trader] Assort summary: listings={catalog.Listings.Count}, offered={rootOffers}, skippedNoPrice={skippedNoPrice}, skippedExcluded={skippedExcluded}, skippedMissingTemplate={skippedBadTemplate}, skippedBadShape={skippedBadShape}.",
+            $"[Furina-Trader] Assort summary ({mode}): listings={catalog.Listings.Count}, offered={rootOffers}, " +
+            $"fallbackPrice={config.FallbackPrice.ToString(CultureInfo.InvariantCulture)}, " +
+            $"skippedExcluded={skippedExcluded}, skippedMissingTemplate={skippedBadTemplate}, skippedBadShape={skippedBadShape}.",
             null);
 
         if (rootOffers == 0)
@@ -647,29 +688,18 @@ public sealed class ModEntry : IOnLoad
         return true;
     }
 
-    private enum ListingSkipReason
-    {
-        None,
-        MissingTemplate,
-        MissingPrice,
-    }
-
     private bool TryResolveListingBasePrice(
         CatalogListing listing,
         RuntimeConfig config,
-        out double baseSum,
-        out ListingSkipReason why)
+        out double baseSum)
     {
         baseSum = 0d;
-        why = ListingSkipReason.None;
-        CatalogNode? previous = null;
 
         for (var i = 0; i < listing.Nodes.Count; i++)
         {
             var node = listing.Nodes[i];
             if (node is null || string.IsNullOrWhiteSpace(node.Tpl))
             {
-                why = ListingSkipReason.MissingTemplate;
                 return false;
             }
 
@@ -677,44 +707,39 @@ public sealed class ModEntry : IOnLoad
             {
                 if (!string.Equals(node.Tpl, listing.Tpl, StringComparison.OrdinalIgnoreCase))
                 {
-                    why = ListingSkipReason.MissingTemplate;
                     return false;
                 }
             }
             else if (node.Parent < 0 || node.Parent >= i)
             {
-                why = ListingSkipReason.MissingTemplate;
                 return false;
             }
 
             if (!_templateTable.Items.ContainsKey(new MongoId(node.Tpl)))
             {
-                why = ListingSkipReason.MissingTemplate;
                 return false;
             }
 
             var basePrice = GetBasePrice(node, config);
-            if (basePrice is null)
-            {
-                why = ListingSkipReason.MissingPrice;
-                return false;
-            }
-
-            baseSum += basePrice.Value;
-            previous = node;
+            baseSum += basePrice;
         }
 
-        return previous is not null;
+        return listing.Nodes.Count > 0;
     }
 
-    private static double? GetBasePrice(CatalogNode node, RuntimeConfig config)
+    private static double GetBasePrice(CatalogNode node, RuntimeConfig config)
     {
         if (config.PriceOverrides.TryGetValue(node.Tpl, out var overridden))
         {
             return overridden;
         }
 
-        return node.BasePrice;
+        if (node.BasePrice is { } basePrice && double.IsFinite(basePrice) && basePrice > 0)
+        {
+            return basePrice;
+        }
+
+        return config.FallbackPrice;
     }
 
     private bool TryRoundPrice(double baseSum, double multiplier, out long price)
@@ -772,15 +797,34 @@ public sealed class ModEntry : IOnLoad
             return null;
         }
 
+        bool? foldedValue = null;
         if (element.TryGetProperty("Foldable", out var foldable) &&
             foldable.ValueKind == JsonValueKind.Object &&
             foldable.TryGetProperty("Folded", out var folded) &&
             (folded.ValueKind == JsonValueKind.True || folded.ValueKind == JsonValueKind.False))
         {
-            return new Upd { Foldable = new UpdFoldable { Folded = folded.GetBoolean() } };
+            foldedValue = folded.GetBoolean();
         }
 
-        return null;
+        double? stackCount = null;
+        if (element.TryGetProperty("StackObjectsCount", out var stack) &&
+            stack.ValueKind == JsonValueKind.Number &&
+            stack.TryGetDouble(out var count) &&
+            double.IsFinite(count) && count > 0)
+        {
+            stackCount = count;
+        }
+
+        if (foldedValue is null && stackCount is null)
+        {
+            return null;
+        }
+
+        return new Upd
+        {
+            Foldable = foldedValue is { } foldedBool ? new UpdFoldable { Folded = foldedBool } : null,
+            StackObjectsCount = stackCount,
+        };
     }
 
     private void ApplyRootStock(MongoId rootTemplate, Item root, RuntimeConfig config)
