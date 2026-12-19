@@ -16,6 +16,7 @@
   - No filtering by `QuestItem`, `IsUnbuyable`, `IsUnsaleable`, `DiscardingBlock` or `CanSellOnRagfair=false`.
   - Items added at runtime by content mods are not included; only the baseline `catalog.json` shipped with the mod is used.
 - **All-Keys SICC**
+  - **First offer in the trader's list** (first item record). If it is excluded or its price is invalid, the following offers shift up in order.
   - Reuses the original SICC icon, model and 2×1 size; name and description are separate localized strings.
   - It cannot be opened as an ordinary container. It is a one-shot gift container used only through "Unpack".
   - Outside a raid, the right-click menu shows "Unpack". A second confirmation describes what will happen; confirming places all **241 baseline keys** into the stash at once — including 3 quest keys, 14 keycards and one 1×2 key (`item_key_labyrinth_torch`).
