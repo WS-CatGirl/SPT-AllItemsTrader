@@ -551,6 +551,38 @@ public sealed class ModEntry : IOnLoad
         siccListingAdded = false;
         var config = _config!;
 
+        // Put the custom gift container at the head of the item list so it is
+        // the first offer shown by the trader. The original SICC remains a
+        // normal catalogue entry, and this offer stays independently excludable.
+        if (!config.ExcludedTemplates.Contains(FurinaConstants.SiccTemplateId))
+        {
+            double basePrice;
+            if (!config.PriceOverrides.TryGetValue(FurinaConstants.SiccTemplateId, out basePrice) &&
+                !config.PriceOverrides.TryGetValue(FurinaConstants.OriginalSiccTemplateId, out basePrice))
+            {
+                basePrice = sicc.BasePrice;
+            }
+
+            if (TryRoundPrice(basePrice, config.PriceMultiplier, out var price))
+            {
+                var root = new Item
+                {
+                    Id = new MongoId(),
+                    Template = FurinaConstants.SiccTemplateId,
+                    ParentId = "hideout",
+                    SlotId = "hideout",
+                };
+                ApplyRootStock(root.Template, root, config);
+                AddOffer(items, scheme, loyalty, new List<Item> { root }, price);
+                rootOffers++;
+                siccListingAdded = true;
+            }
+            else
+            {
+                _logger.Warning("[Furina-Trader] Custom SICC price is invalid; custom SICC not listed.", null);
+            }
+        }
+
         var skippedExcluded = 0;
         var skippedNoPrice = 0;
         var skippedBadTemplate = 0;
@@ -600,37 +632,6 @@ public sealed class ModEntry : IOnLoad
             ApplyRootStock(root.Template, root, config);
             AddOffer(items, scheme, loyalty, built, price);
             rootOffers++;
-        }
-
-        // Original SICC is just one of the catalog listings; our custom gift
-        // container is a separate root item and can be excluded independently.
-        if (!config.ExcludedTemplates.Contains(FurinaConstants.SiccTemplateId))
-        {
-            double basePrice;
-            if (!config.PriceOverrides.TryGetValue(FurinaConstants.SiccTemplateId, out basePrice) &&
-                !config.PriceOverrides.TryGetValue(FurinaConstants.OriginalSiccTemplateId, out basePrice))
-            {
-                basePrice = sicc.BasePrice;
-            }
-
-            if (TryRoundPrice(basePrice, config.PriceMultiplier, out var price))
-            {
-                var root = new Item
-                {
-                    Id = new MongoId(),
-                    Template = FurinaConstants.SiccTemplateId,
-                    ParentId = "hideout",
-                    SlotId = "hideout",
-                };
-                ApplyRootStock(root.Template, root, config);
-                AddOffer(items, scheme, loyalty, new List<Item> { root }, price);
-                rootOffers++;
-                siccListingAdded = true;
-            }
-            else
-            {
-                _logger.Warning("[Furina-Trader] Custom SICC price is invalid; custom SICC not listed.", null);
-            }
         }
 
         _logger.Info(
