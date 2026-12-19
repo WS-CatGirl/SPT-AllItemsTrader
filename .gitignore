@@ -1,0 +1,22 @@
+# Credentials and local secrets (never commit)
+.env
+.env.*
+!.env.example
+
+# Build outputs
+bin/
+obj/
+artifacts/
+*.binlog
+
+# IDE / local tooling
+.vs/
+*.user
+*.suo
+
+# Local commit message helper (ignored per homelab guardrails)
+/COMMIT_MSG.txt
+
+# OS / editor noise
+.DS_Store
+Thumbs.db

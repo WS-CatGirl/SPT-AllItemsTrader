@@ -1,0 +1,1012 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using FurinaTrader.Shared;
+using SPTarkov.Common.Models.Logging;
+using SPTarkov.DI.Annotations;
+using SPTarkov.Server.Core.DI;
+using SPTarkov.Server.Core.Helpers.Profile;
+using SPTarkov.Server.Core.Helpers.Server;
+using SPTarkov.Server.Core.Models.Common;
+using SPTarkov.Server.Core.Models.Eft.Common;
+using SPTarkov.Server.Core.Models.Eft.Common.Tables;
+using SPTarkov.Server.Core.Models.Eft.Inventory;
+using SPTarkov.Server.Core.Models.Eft.ItemEvent;
+using SPTarkov.Server.Core.Models.Enums;
+using SPTarkov.Server.Core.Models.Spt.Config;
+using SPTarkov.Server.Core.Models.Spt.Mod;
+using SPTarkov.Server.Core.Models.Spt.Tables;
+using SPTarkov.Server.Core.Routers;
+using SPTarkov.Server.Core.Services.Modding.Custom;
+using SPTarkov.Server.Core.Utils;
+using Path = System.IO.Path;
+
+namespace FurinaTrader.Server;
+
+/// <summary>
+/// Entry point of the server mod. Runs at OnLoadOrder.Preload so the custom
+/// SICC template is added before profiles or the trader assort are requested.
+/// </summary>
+[Injectable(InjectionType.Singleton, OnLoadOrder.Preload)]
+public sealed class ModEntry : IOnLoad
+{
+    private const double UnlimitedStack = 9_999_999d;
+    private const int ResupplySeconds = 3600;
+
+    private readonly ISptLogger<ModEntry> _logger;
+    private readonly CustomItemService _customItemService;
+    private readonly TemplateTable _templateTable;
+    private readonly TradersTable _tradersTable;
+    private readonly ImageRouter _imageRouter;
+    private readonly LocaleTable _localeTable;
+    private readonly ModHelper _modHelper;
+    private readonly TraderConfig _traderConfig;
+    private readonly InventoryHelper _inventoryHelper;
+    private readonly HttpResponseUtil _httpResponseUtil;
+
+    private string _dataDir = string.Empty;
+    private RuntimeConfig? _config;
+    private List<string> _keys = new();
+    private bool _siccReady;
+
+    public ModEntry(
+        ISptLogger<ModEntry> logger,
+        CustomItemService customItemService,
+        TemplateTable templateTable,
+        TradersTable tradersTable,
+        ImageRouter imageRouter,
+        LocaleTable localeTable,
+        ModHelper modHelper,
+        TraderConfig traderConfig,
+        InventoryHelper inventoryHelper,
+        HttpResponseUtil httpResponseUtil)
+    {
+        _logger = logger;
+        _customItemService = customItemService;
+        _templateTable = templateTable;
+        _tradersTable = tradersTable;
+        _imageRouter = imageRouter;
+        _localeTable = localeTable;
+        _modHelper = modHelper;
+        _traderConfig = traderConfig;
+        _inventoryHelper = inventoryHelper;
+        _httpResponseUtil = httpResponseUtil;
+    }
+
+    public Task OnLoadAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            Run();
+        }
+        catch (Exception ex)
+        {
+            _logger.Error("[Furina-Trader] Fatal error during load; mod not enabled: " + ex, ex);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private void Run()
+    {
+        var modDir = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
+        if (string.IsNullOrWhiteSpace(modDir))
+        {
+            _logger.Error("[Furina-Trader] Cannot locate mod directory from assembly path.", null);
+            return;
+        }
+
+        _dataDir = Path.Combine(modDir, "Data");
+
+        _config = LoadConfig(Path.Combine(_dataDir, "config.json"));
+        if (_config is null)
+        {
+            _logger.Info("[Furina-Trader] Not loaded (config missing/invalid/disabled).", null);
+            return;
+        }
+
+        if (!LoadCatalog(out var catalog))
+        {
+            return;
+        }
+
+        var sicc = LoadSiccDefinition();
+        if (sicc is null || !ValidateSiccDefinition(sicc))
+        {
+            return;
+        }
+
+        if (!CreateCustomSicc())
+        {
+            return;
+        }
+
+        RegisterLocaleTexts();
+
+        // From this point on every custom-SICC unpack request is ours. Keep
+        // this list immutable so a request handler never reads a half-built one.
+        _keys = sicc.Keys.ToList();
+        _siccReady = true;
+        try
+        {
+            OpenRandomLootContainerPatch.Install(this);
+        }
+        catch (Exception ex)
+        {
+            _siccReady = false;
+            _logger.Error("[Furina-Trader] Failed to install the client unpack route; trader not registered: " + ex, ex);
+            return;
+        }
+
+        if (!BuildAssort(catalog!, sicc, out var items, out var scheme, out var loyalty, out var rootOffers))
+        {
+            return;
+        }
+
+        var traderBase = LoadTraderBase();
+        if (traderBase is null)
+        {
+            return;
+        }
+
+        var trader = new Trader
+        {
+            Base = traderBase,
+            Assort = new TraderAssort
+            {
+                NextResupply = ResupplySeconds,
+                Items = items,
+                BarterScheme = scheme,
+                LoyalLevelItems = loyalty,
+            },
+            Dialogue = new Dictionary<string, List<string>?>(),
+            QuestAssort = new Dictionary<string, Dictionary<MongoId, MongoId>>
+            {
+                ["Started"] = new(),
+                ["Success"] = new(),
+                ["Fail"] = new(),
+            },
+        };
+
+        if (!_tradersTable.TryAdd(FurinaConstants.TraderId, trader))
+        {
+            _logger.Error(
+                $"[Furina-Trader] Trader id {FurinaConstants.TraderId} already exists; refusing to overwrite it.",
+                null);
+            return;
+        }
+
+        var refresh = _traderConfig.UpdateTimeDefault > 0 ? _traderConfig.UpdateTimeDefault : ResupplySeconds;
+        _traderConfig.UpdateTime.Add(new UpdateTime
+        {
+            Name = FurinaConstants.ModName,
+            TraderId = FurinaConstants.TraderId,
+            Seconds = new MinMax<int>(refresh, refresh),
+        });
+
+        var avatarPath = Path.Combine(_dataDir, FurinaConstants.TraderAvatarFileName);
+        if (File.Exists(avatarPath))
+        {
+            _imageRouter.AddRoute(FurinaConstants.TraderAvatarRouteKey, avatarPath);
+        }
+        else
+        {
+            _logger.Warning($"[Furina-Trader] Avatar file not found at {avatarPath}; trader is registered without a local avatar route.", null);
+        }
+
+        _logger.Info(
+            $"[Furina-Trader] Registered trader {FurinaConstants.TraderId}: {rootOffers} root offers, {items.Count} item records. Custom SICC={(siccListingAdded ? "listed" : "not listed")}.",
+            null);
+    }
+
+    private bool siccListingAdded;
+
+    private RuntimeConfig? LoadConfig(string path)
+    {
+        if (!File.Exists(path))
+        {
+            _logger.Error($"[Furina-Trader] Config not found: {path}", null);
+            return null;
+        }
+
+        ModConfig? raw;
+        try
+        {
+            raw = JsonSerializer.Deserialize<ModConfig>(File.ReadAllText(path), RuntimeConfig.JsonOptions);
+        }
+        catch (Exception ex)
+        {
+            _logger.Error($"[Furina-Trader] Cannot read config {path}: {ex.Message}", ex);
+            return null;
+        }
+
+        if (raw is null)
+        {
+            _logger.Error("[Furina-Trader] Config file is empty.", null);
+            return null;
+        }
+
+        if (!raw.Enabled)
+        {
+            return null;
+        }
+
+        if (double.IsNaN(raw.PriceMultiplier) || double.IsInfinity(raw.PriceMultiplier) || raw.PriceMultiplier <= 0)
+        {
+            _logger.Error("[Furina-Trader] priceMultiplier must be a positive finite number; mod not loaded.", null);
+            return null;
+        }
+
+        var knownTemplates = new HashSet<string>(
+            _templateTable.Items.Keys.Select(k => k.ToString()),
+            StringComparer.OrdinalIgnoreCase);
+
+        var priceOverrides = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        if (raw.PriceOverrides is not null)
+        {
+            foreach (var (tpl, price) in raw.PriceOverrides)
+            {
+                if (!knownTemplates.Contains(tpl))
+                {
+                    _logger.Warning($"[Furina-Trader] priceOverrides: unknown template id '{tpl}' ignored.", null);
+                    continue;
+                }
+
+                if (double.IsNaN(price) || double.IsInfinity(price) || price <= 0)
+                {
+                    _logger.Warning($"[Furina-Trader] priceOverrides: price for '{tpl}' must be positive; ignored.", null);
+                    continue;
+                }
+
+                priceOverrides[tpl] = price;
+            }
+        }
+
+        var stockOverrides = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        if (raw.StockOverrides is not null)
+        {
+            foreach (var (tpl, stock) in raw.StockOverrides)
+            {
+                if (!knownTemplates.Contains(tpl))
+                {
+                    _logger.Warning($"[Furina-Trader] stockOverrides: unknown template id '{tpl}' ignored.", null);
+                    continue;
+                }
+
+                if (double.IsNaN(stock) || double.IsInfinity(stock) || stock < 1 || stock != Math.Floor(stock))
+                {
+                    _logger.Warning($"[Furina-Trader] stockOverrides: '{tpl}' must be a positive integer; ignored.", null);
+                    continue;
+                }
+
+                stockOverrides[tpl] = stock;
+            }
+        }
+
+        var excluded = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (raw.ExcludedTemplates is not null)
+        {
+            foreach (var tpl in raw.ExcludedTemplates)
+            {
+                if (!knownTemplates.Contains(tpl) && tpl != FurinaConstants.SiccTemplateId)
+                {
+                    _logger.Warning($"[Furina-Trader] excludedTemplates: unknown template id '{tpl}' ignored.", null);
+                    continue;
+                }
+
+                excluded.Add(tpl);
+            }
+        }
+
+        return new RuntimeConfig
+        {
+            Enabled = true,
+            PriceMultiplier = raw.PriceMultiplier,
+            PriceOverrides = priceOverrides,
+            StockOverrides = stockOverrides,
+            ExcludedTemplates = excluded,
+        };
+    }
+
+    private bool LoadCatalog(out CatalogDocument? catalog)
+    {
+        catalog = null;
+        var path = Path.Combine(_dataDir, "catalog.json");
+        try
+        {
+            catalog = JsonSerializer.Deserialize<CatalogDocument>(
+                File.ReadAllText(path),
+                RuntimeConfig.JsonOptions);
+        }
+        catch (Exception ex)
+        {
+            _logger.Error($"[Furina-Trader] Cannot read catalog {path}: {ex.Message}", ex);
+            return false;
+        }
+
+        if (catalog is null || catalog.SchemaVersion != 1 || catalog.Listings is null || catalog.Listings.Count == 0)
+        {
+            _logger.Error("[Furina-Trader] catalog.json is empty or has an unsupported schemaVersion.", null);
+            return false;
+        }
+
+        return true;
+    }
+
+    private SiccDefinition? LoadSiccDefinition()
+    {
+        var path = Path.Combine(_dataDir, "sicc-keys.json");
+        try
+        {
+            return JsonSerializer.Deserialize<SiccDefinition>(File.ReadAllText(path), RuntimeConfig.JsonOptions);
+        }
+        catch (Exception ex)
+        {
+            _logger.Error($"[Furina-Trader] Cannot read sicc-keys.json: {ex.Message}", ex);
+            return null;
+        }
+    }
+
+    private bool ValidateSiccDefinition(SiccDefinition sicc)
+    {
+        if (sicc.TemplateId != FurinaConstants.SiccTemplateId ||
+            sicc.TraderId != FurinaConstants.TraderId ||
+            sicc.OriginalTemplateId != FurinaConstants.OriginalSiccTemplateId ||
+            sicc.ParentTemplateId != FurinaConstants.RandomLootContainerParentTemplateId)
+        {
+            _logger.Error(
+                $"[Furina-Trader] sicc-keys.json ids do not match this build (SICC {sicc.TemplateId}, trader {sicc.TraderId}).",
+                null);
+            return false;
+        }
+
+        if (sicc.KeyCount != 241 || sicc.Keys is null || sicc.Keys.Count != 241 ||
+            sicc.Keys.Distinct(StringComparer.OrdinalIgnoreCase).Count() != 241)
+        {
+            _logger.Error("[Furina-Trader] sicc-keys.json must contain exactly 241 distinct key template ids.", null);
+            return false;
+        }
+
+        var missingKeys = sicc.Keys.Where(k => !_templateTable.Items.ContainsKey(new MongoId(k))).ToList();
+        if (missingKeys.Count > 0)
+        {
+            _logger.Error(
+                $"[Furina-Trader] {missingKeys.Count} key template(s) are missing from this SPT installation (first: {missingKeys[0]}); SICC not created.",
+                null);
+            return false;
+        }
+
+        if (_templateTable.Items.ContainsKey(new MongoId(FurinaConstants.SiccTemplateId)))
+        {
+            _logger.Error(
+                $"[Furina-Trader] Template id {FurinaConstants.SiccTemplateId} already exists in this SPT installation; SICC not created.",
+                null);
+            return false;
+        }
+
+        return true;
+    }
+
+    private bool CreateCustomSicc()
+    {
+        var details = new NewItemFromCloneDetails
+        {
+            ItemTplToClone = FurinaConstants.OriginalSiccTemplateId,
+            ParentId = FurinaConstants.RandomLootContainerParentTemplateId,
+            NewId = FurinaConstants.SiccTemplateId,
+            NewItemName = "item_container_allkeys_sicc",
+            OverrideProperties = new TemplateItemProperties
+            {
+                Grids = new List<Grid>(),
+            },
+            AddToHandbook = false,
+            AddToFleaPriceDb = false,
+            AddToWeaponShelf = false,
+            Locales = new Dictionary<string, LocaleDetails>(),
+        };
+
+        CreateItemResult result;
+        try
+        {
+            result = _customItemService.CreateItemFromClone(details, Assembly.GetExecutingAssembly());
+        }
+        catch (Exception ex)
+        {
+            _logger.Error("[Furina-Trader] CustomItemService failed while cloning the SICC: " + ex, ex);
+            return false;
+        }
+
+        if (!result.Success)
+        {
+            _logger.Error(
+                "[Furina-Trader] Could not create the custom SICC template: " + string.Join("; ", result.Errors ?? new List<string>()),
+                null);
+            return false;
+        }
+
+        if (!_templateTable.Items.TryGetValue(new MongoId(FurinaConstants.SiccTemplateId), out var created) ||
+            created.Properties is null)
+        {
+            _logger.Error("[Furina-Trader] CustomItemService reported success but the SICC template is missing.", null);
+            return false;
+        }
+
+        if (created.Parent.ToString() != FurinaConstants.RandomLootContainerParentTemplateId)
+        {
+            _logger.Error(
+                $"[Furina-Trader] Custom SICC has unexpected parent {created.Parent}; expected {FurinaConstants.RandomLootContainerParentTemplateId} (SingleUseContainer).",
+                null);
+            return false;
+        }
+
+        // Belt and braces: an empty grid list guarantees there is no 5x5
+        // storage even if a future SPT clone routine changes its override merge.
+        created.Properties.Grids = new List<Grid>();
+        created.Properties.Width = 2;
+        created.Properties.Height = 1;
+        created.Properties.StackMaxSize = 1;
+
+        if (_templateTable.Items.TryGetValue(new MongoId(FurinaConstants.OriginalSiccTemplateId), out var original) &&
+            (original.Properties?.Prefab is null || string.IsNullOrEmpty(original.Properties.Prefab.Path)))
+        {
+            _logger.Error("[Furina-Trader] Original SICC prefab is not available in this installation.", null);
+            return false;
+        }
+
+        return true;
+    }
+
+    private void RegisterLocaleTexts()
+    {
+        var traderId = FurinaConstants.TraderId;
+        var siccId = FurinaConstants.SiccTemplateId;
+
+        foreach (var pair in _localeTable.Global)
+        {
+            var language = pair.Key;
+            var lazy = pair.Value;
+            if (lazy is null)
+            {
+                continue;
+            }
+
+            lazy.AddTransformer(data =>
+            {
+                if (data is null)
+                {
+                    return data;
+                }
+
+                data[$"{traderId} FullName"] = LocalizationTexts.TraderName(language);
+                data[$"{traderId} FirstName"] = LocalizationTexts.TraderName(language);
+                data[$"{traderId} Nickname"] = LocalizationTexts.TraderName(language);
+                data[$"{traderId} Location"] = LocalizationTexts.TraderLocation(language);
+                data[$"{traderId} Description"] = LocalizationTexts.TraderDescription(language);
+
+                data[$"{siccId} Name"] = LocalizationTexts.SiccName(language);
+                data[$"{siccId} ShortName"] = LocalizationTexts.SiccShortName(language);
+                data[$"{siccId} Description"] = LocalizationTexts.SiccDescription(language);
+
+                return data;
+            });
+        }
+    }
+
+    private TraderBase? LoadTraderBase()
+    {
+        try
+        {
+            var baseData = _modHelper.GetJsonDataFromFile<TraderBase>(_dataDir, "trader.json");
+            if (baseData is null)
+            {
+                _logger.Error("[Furina-Trader] trader.json is empty.", null);
+                return null;
+            }
+
+            if (baseData.Id.ToString() != FurinaConstants.TraderId)
+            {
+                _logger.Error(
+                    $"[Furina-Trader] trader.json id {baseData.Id} does not match {FurinaConstants.TraderId}.",
+                    null);
+                return null;
+            }
+
+            if (baseData.LoyaltyLevels is null || baseData.LoyaltyLevels.Count == 0)
+            {
+                _logger.Error("[Furina-Trader] trader.json has no loyaltyLevels.", null);
+                return null;
+            }
+
+            baseData.NextResupply = ResupplySeconds;
+            baseData.Avatar ??= FurinaConstants.TraderAvatarRoute;
+            return baseData;
+        }
+        catch (Exception ex)
+        {
+            _logger.Error("[Furina-Trader] Cannot read trader.json: " + ex.Message, ex);
+            return null;
+        }
+    }
+
+    private bool BuildAssort(
+        CatalogDocument catalog,
+        SiccDefinition sicc,
+        out List<Item> items,
+        out Dictionary<MongoId, List<List<BarterScheme>>> scheme,
+        out Dictionary<MongoId, int> loyalty,
+        out int rootOffers)
+    {
+        items = new List<Item>(7000);
+        scheme = new Dictionary<MongoId, List<List<BarterScheme>>>();
+        loyalty = new Dictionary<MongoId, int>();
+        rootOffers = 0;
+        siccListingAdded = false;
+        var config = _config!;
+
+        var skippedExcluded = 0;
+        var skippedNoPrice = 0;
+        var skippedBadTemplate = 0;
+        var skippedBadShape = 0;
+
+        foreach (var listing in catalog.Listings)
+        {
+            if (listing is null || string.IsNullOrWhiteSpace(listing.Tpl) || listing.Nodes is null || listing.Nodes.Count == 0)
+            {
+                skippedBadShape++;
+                continue;
+            }
+
+            if (config.ExcludedTemplates.Contains(listing.Tpl))
+            {
+                skippedExcluded++;
+                continue;
+            }
+
+            if (!TryResolveListingBasePrice(listing, config, out var baseSum, out var why))
+            {
+                if (why == ListingSkipReason.MissingTemplate)
+                {
+                    skippedBadTemplate++;
+                }
+                else
+                {
+                    skippedNoPrice++;
+                }
+
+                continue;
+            }
+
+            if (!TryRoundPrice(baseSum, config.PriceMultiplier, out var price))
+            {
+                _logger.Warning($"[Furina-Trader] Listing {listing.Tpl}: price overflows, skipped.", null);
+                continue;
+            }
+
+            if (!TryBuildListingItems(listing, out var built))
+            {
+                skippedBadShape++;
+                continue;
+            }
+
+            var root = built[0];
+            ApplyRootStock(root.Template, root, config);
+            AddOffer(items, scheme, loyalty, built, price);
+            rootOffers++;
+        }
+
+        // Original SICC is just one of the catalog listings; our custom gift
+        // container is a separate root item and can be excluded independently.
+        if (!config.ExcludedTemplates.Contains(FurinaConstants.SiccTemplateId))
+        {
+            double basePrice;
+            if (!config.PriceOverrides.TryGetValue(FurinaConstants.SiccTemplateId, out basePrice) &&
+                !config.PriceOverrides.TryGetValue(FurinaConstants.OriginalSiccTemplateId, out basePrice))
+            {
+                basePrice = sicc.BasePrice;
+            }
+
+            if (TryRoundPrice(basePrice, config.PriceMultiplier, out var price))
+            {
+                var root = new Item
+                {
+                    Id = new MongoId(),
+                    Template = FurinaConstants.SiccTemplateId,
+                    ParentId = "hideout",
+                    SlotId = "hideout",
+                };
+                ApplyRootStock(root.Template, root, config);
+                AddOffer(items, scheme, loyalty, new List<Item> { root }, price);
+                rootOffers++;
+                siccListingAdded = true;
+            }
+            else
+            {
+                _logger.Warning("[Furina-Trader] Custom SICC price is invalid; custom SICC not listed.", null);
+            }
+        }
+
+        _logger.Info(
+            $"[Furina-Trader] Assort summary: listings={catalog.Listings.Count}, offered={rootOffers}, skippedNoPrice={skippedNoPrice}, skippedExcluded={skippedExcluded}, skippedMissingTemplate={skippedBadTemplate}, skippedBadShape={skippedBadShape}.",
+            null);
+
+        if (rootOffers == 0)
+        {
+            _logger.Error("[Furina-Trader] No offers were built; trader not registered.", null);
+            return false;
+        }
+
+        return true;
+    }
+
+    private enum ListingSkipReason
+    {
+        None,
+        MissingTemplate,
+        MissingPrice,
+    }
+
+    private bool TryResolveListingBasePrice(
+        CatalogListing listing,
+        RuntimeConfig config,
+        out double baseSum,
+        out ListingSkipReason why)
+    {
+        baseSum = 0d;
+        why = ListingSkipReason.None;
+        CatalogNode? previous = null;
+
+        for (var i = 0; i < listing.Nodes.Count; i++)
+        {
+            var node = listing.Nodes[i];
+            if (node is null || string.IsNullOrWhiteSpace(node.Tpl))
+            {
+                why = ListingSkipReason.MissingTemplate;
+                return false;
+            }
+
+            if (i == 0)
+            {
+                if (!string.Equals(node.Tpl, listing.Tpl, StringComparison.OrdinalIgnoreCase))
+                {
+                    why = ListingSkipReason.MissingTemplate;
+                    return false;
+                }
+            }
+            else if (node.Parent < 0 || node.Parent >= i)
+            {
+                why = ListingSkipReason.MissingTemplate;
+                return false;
+            }
+
+            if (!_templateTable.Items.ContainsKey(new MongoId(node.Tpl)))
+            {
+                why = ListingSkipReason.MissingTemplate;
+                return false;
+            }
+
+            var basePrice = GetBasePrice(node, config);
+            if (basePrice is null)
+            {
+                why = ListingSkipReason.MissingPrice;
+                return false;
+            }
+
+            baseSum += basePrice.Value;
+            previous = node;
+        }
+
+        return previous is not null;
+    }
+
+    private static double? GetBasePrice(CatalogNode node, RuntimeConfig config)
+    {
+        if (config.PriceOverrides.TryGetValue(node.Tpl, out var overridden))
+        {
+            return overridden;
+        }
+
+        return node.BasePrice;
+    }
+
+    private bool TryRoundPrice(double baseSum, double multiplier, out long price)
+    {
+        price = 0;
+        var raw = baseSum * multiplier;
+        if (double.IsNaN(raw) || double.IsInfinity(raw) || raw < 0)
+        {
+            return false;
+        }
+
+        var rounded = Math.Round(raw, MidpointRounding.AwayFromZero);
+        if (rounded > long.MaxValue - 1d)
+        {
+            return false;
+        }
+
+        price = Math.Max(1L, (long)rounded);
+        return true;
+    }
+
+    private bool TryBuildListingItems(CatalogListing listing, out List<Item> built)
+    {
+        built = new List<Item>(listing.Nodes.Count);
+        var ids = new MongoId[listing.Nodes.Count];
+        for (var i = 0; i < listing.Nodes.Count; i++)
+        {
+            var node = listing.Nodes[i];
+            if (i > 0 && (node.Parent < 0 || node.Parent >= i))
+            {
+                return false;
+            }
+
+            ids[i] = new MongoId();
+            var item = new Item
+            {
+                Id = ids[i],
+                Template = node.Tpl,
+                ParentId = i == 0 ? "hideout" : ids[node.Parent].ToString(),
+                SlotId = i == 0 ? "hideout" : node.Slot,
+                Location = null,
+                Desc = null,
+                Upd = i == 0 ? null : TryConvertUpd(node.Upd),
+            };
+            built.Add(item);
+        }
+
+        return built.Count > 0;
+    }
+
+    private static Upd? TryConvertUpd(JsonElement? update)
+    {
+        if (update is not { } element || element.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        if (element.TryGetProperty("Foldable", out var foldable) &&
+            foldable.ValueKind == JsonValueKind.Object &&
+            foldable.TryGetProperty("Folded", out var folded) &&
+            (folded.ValueKind == JsonValueKind.True || folded.ValueKind == JsonValueKind.False))
+        {
+            return new Upd { Foldable = new UpdFoldable { Folded = folded.GetBoolean() } };
+        }
+
+        return null;
+    }
+
+    private void ApplyRootStock(MongoId rootTemplate, Item root, RuntimeConfig config)
+    {
+        var templateId = rootTemplate.ToString();
+        double? stock = null;
+        if (config.StockOverrides.TryGetValue(templateId, out var direct))
+        {
+            stock = direct;
+        }
+        else if (templateId.Equals(FurinaConstants.SiccTemplateId, StringComparison.OrdinalIgnoreCase) &&
+                 config.StockOverrides.TryGetValue(FurinaConstants.OriginalSiccTemplateId, out var original))
+        {
+            // Convenience: a stock override aimed at the original SICC also
+            // applies to the custom All-Keys SICC unless the custom id has its own.
+            stock = original;
+        }
+
+        if (stock is { } finite)
+        {
+            root.Upd = new Upd
+            {
+                UnlimitedCount = false,
+                StackObjectsCount = finite,
+            };
+        }
+        else
+        {
+            root.Upd = new Upd
+            {
+                UnlimitedCount = true,
+                StackObjectsCount = 9_999_999d,
+            };
+        }
+    }
+
+    private static void AddOffer(
+        List<Item> items,
+        Dictionary<MongoId, List<List<BarterScheme>>> scheme,
+        Dictionary<MongoId, int> loyalty,
+        List<Item> built,
+        long price)
+    {
+        var rootId = built[0].Id;
+        items.AddRange(built);
+        scheme[rootId] = new List<List<BarterScheme>>
+        {
+            new()
+            {
+                new BarterScheme
+                {
+                    Count = price,
+                    Template = FurinaConstants.RoublesTemplateId,
+                },
+            },
+        };
+        loyalty[rootId] = 1;
+    }
+
+    /// <summary>
+    /// Called from the Harmony prefix for every OpenRandomLootContainer event.
+    /// Returns false when this is not our custom SICC (let SPT handle it);
+    /// returns true for our SICC even when the operation was cancelled/failed,
+    /// so the random-loot handler never touches it.
+    /// </summary>
+    internal bool TryUnpackCustomSicc(
+        PmcData pmcData,
+        OpenRandomLootContainerRequestData request,
+        MongoId sessionId,
+        ItemEventRouterResponse output)
+    {
+        var before = new HashSet<MongoId>();
+        try
+        {
+            if (pmcData?.Inventory?.Items is null || request is null || output is null)
+            {
+                return false;
+            }
+
+            var item = pmcData.Inventory.Items.FirstOrDefault(i => i.Id == request.Item);
+            if (item is null || !item.Template.ToString().Equals(FurinaConstants.SiccTemplateId, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            _logger.Info($"[Furina-Trader] Unpack requested for SICC instance {item.Id} by session {sessionId}.", null);
+            if (!_siccReady || _keys.Count != 241)
+            {
+                _logger.Error("[Furina-Trader] Unpack requested before the SICC data was ready; SICC kept.", null);
+                AppendError(output, FurinaConstants.ModName + ": the SICC data is not ready. Nothing was changed.");
+                return true;
+            }
+
+            foreach (var existing in pmcData.Inventory.Items)
+            {
+                before.Add(existing.Id);
+            }
+
+            var keyLists = new List<List<Item>>(_keys.Count);
+            foreach (var keyTpl in _keys)
+            {
+                keyLists.Add(new List<Item>
+                {
+                    new()
+                    {
+                        Id = new MongoId(),
+                        Template = keyTpl,
+                    },
+                });
+            }
+
+            if (!_inventoryHelper.CanPlaceItemsInInventory(sessionId, keyLists))
+            {
+                _logger.Info(
+                    "[Furina-Trader] Unpack cancelled: the stash has not enough free space for 241 keys; SICC kept.",
+                    null);
+                AppendError(
+                    output,
+                    FurinaConstants.ModName + ": not enough free stash space to unpack the All-Keys SICC. Nothing was changed and the SICC was kept.");
+                return true;
+            }
+
+            _inventoryHelper.AddItemsToStash(
+                sessionId,
+                new AddItemsDirectRequest
+                {
+                    ItemsWithModsToAdd = keyLists,
+                    FoundInRaid = false,
+                    Callback = null,
+                    UseSortingTable = false,
+                },
+                pmcData,
+                output);
+
+            if (output.Warnings is { Count: > 0 })
+            {
+                var warningCount = output.Warnings.Count;
+                RollbackAddedItems(pmcData, sessionId, output, before);
+                _logger.Warning(
+                    $"[Furina-Trader] Unpack aborted after {warningCount} stash warning(s); rolled back any added keys and kept the SICC.",
+                    null);
+                return true;
+            }
+
+            var added = pmcData.Inventory.Items.Where(i => !before.Contains(i.Id)).ToList();
+            var addedTemplates = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var addedItem in added)
+            {
+                addedTemplates.Add(addedItem.Template.ToString());
+            }
+
+            if (added.Count != _keys.Count ||
+                addedTemplates.Count != _keys.Count ||
+                !addedTemplates.SetEquals(_keys))
+            {
+                _logger.Error(
+                    $"[Furina-Trader] Post-add validation failed (expected 241 keys, added {added.Count}, distinct templates {addedTemplates.Count}); rolling back and keeping the SICC.",
+                    null);
+                RollbackAddedItems(pmcData, sessionId, output, before);
+                AppendError(
+                    output,
+                    FurinaConstants.ModName + ": the SICC unpack could not be verified. All added keys were rolled back and the SICC was kept.");
+                return true;
+            }
+
+            _inventoryHelper.RemoveItem(pmcData, request.Item, sessionId, output);
+            _logger.Info(
+                $"[Furina-Trader] Unpacked All-Keys SICC {item.Id}: granted {added.Count} keys (not FiR) and consumed the SICC.",
+                null);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _logger.Error("[Furina-Trader] Exception while unpacking the All-Keys SICC; attempting rollback.", ex);
+            try
+            {
+                RollbackAddedItems(pmcData, sessionId, output, before);
+                AppendError(
+                    output,
+                    FurinaConstants.ModName + ": the SICC unpack failed unexpectedly. Any added keys were rolled back and the SICC was kept where possible.");
+            }
+            catch (Exception rollbackEx)
+            {
+                _logger.Error("[Furina-Trader] Rollback after unpack failure also failed: " + rollbackEx, rollbackEx);
+            }
+
+            return true;
+        }
+    }
+
+    private void RollbackAddedItems(
+        PmcData pmcData,
+        MongoId sessionId,
+        ItemEventRouterResponse output,
+        HashSet<MongoId> before)
+    {
+        if (pmcData?.Inventory?.Items is null || before.Count == 0)
+        {
+            return;
+        }
+
+        var addedIds = new HashSet<MongoId>(
+            pmcData.Inventory.Items.Where(i => !before.Contains(i.Id)).Select(i => i.Id));
+        if (addedIds.Count == 0)
+        {
+            return;
+        }
+
+        pmcData.Inventory.Items.RemoveAll(i => addedIds.Contains(i.Id));
+
+        if (output?.ProfileChanges is not null &&
+            output.ProfileChanges.TryGetValue(sessionId, out var profileChange) &&
+            profileChange?.Items?.NewItems is not null)
+        {
+            profileChange.Items.NewItems.RemoveAll(i => addedIds.Contains(i.Id));
+        }
+
+        _logger.Info($"[Furina-Trader] Rolled back {addedIds.Count} added key item(s).", null);
+    }
+
+    private void AppendError(ItemEventRouterResponse output, string message)
+    {
+        try
+        {
+            _httpResponseUtil.AppendErrorToOutput(output, message, BackendErrorCodes.NotEnoughSpace);
+        }
+        catch (Exception ex)
+        {
+            _logger.Error("[Furina-Trader] Could not append an error to the unpack response: " + ex.Message, ex);
+        }
+    }
+}
