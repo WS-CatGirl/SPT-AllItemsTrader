@@ -35,6 +35,7 @@ BASE_ARMOR = "5448e54d4bdc2dcc718b4568"
 BASE_HEADWEAR = "5a341c4086f77401f2541505"
 BASE_VEST = "5448e5284bdc2dcb718b4567"
 BASE_KEY = "543be5e94bdc2df1348b4568"
+AMMO_PACK_PARENT = "543be5cb4bdc2deb348b4568"
 EQUIPMENT_BASES = {BASE_ARMOR, BASE_HEADWEAR, BASE_VEST}
 
 
@@ -143,6 +144,75 @@ def find_keys(items: dict[str, dict[str, Any]]) -> list[str]:
     return sorted(result)
 
 
+def build_locked_plate_nodes(
+    template: dict[str, Any],
+    price_book: PriceBook,
+) -> list[dict[str, Any]]:
+    """Build the implicit built-in plate children of a bare armour template.
+
+    Only the first filter of each slot is considered, matching the baseline
+    data layout used by the 4.1.6 client. Preset-covered armour already carries
+    its plates and must not call this helper.
+    """
+    nodes: list[dict[str, Any]] = []
+    for slot in (template.get("_props") or {}).get("Slots") or []:
+        filters = (slot.get("_props") or {}).get("filters") or []
+        if not filters:
+            continue
+        first = filters[0]
+        if not isinstance(first, dict) or first.get("locked") is not True:
+            continue
+        plate_tpl = first.get("Plate")
+        if not plate_tpl:
+            continue
+        nodes.append(
+            {
+                "tpl": plate_tpl,
+                "slot": slot.get("_name"),
+                "parent": 0,
+                "upd": None,
+                "basePrice": price_book.base_price(plate_tpl),
+            }
+        )
+    return nodes
+
+
+def build_ammo_pack_child(
+    template: dict[str, Any],
+    price_book: PriceBook,
+) -> dict[str, Any] | None:
+    """Build the first full ammo stack that belongs inside a baseline ammo pack."""
+    stack_slot = ((template.get("_props") or {}).get("StackSlots") or [None])[0]
+    if not isinstance(stack_slot, dict):
+        return None
+    filters = (stack_slot.get("_props") or {}).get("filters") or []
+    if not filters:
+        return None
+    first = filters[0]
+    if isinstance(first, list):
+        ammo_tpl = first[0] if first else None
+    elif isinstance(first, dict):
+        allowed = first.get("Filter") or []
+        ammo_tpl = allowed[0] if allowed else None
+    else:
+        ammo_tpl = None
+    if not ammo_tpl:
+        return None
+    try:
+        stack_count = int(stack_slot.get("_max_count") or 0)
+    except (TypeError, ValueError):
+        return None
+    if stack_count <= 0:
+        return None
+    return {
+        "tpl": ammo_tpl,
+        "slot": stack_slot.get("_name") or "cartridges",
+        "parent": 0,
+        "upd": {"StackObjectsCount": stack_count},
+        "basePrice": price_book.base_price(ammo_tpl),
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-dir", type=Path, default=DEFAULT_DATA_DIR)
@@ -192,6 +262,10 @@ def main() -> int:
     default_presets: dict[str, dict[str, Any]] = {}  # root tpl -> preset
     weapon_preset_count = 0
     equipment_preset_count = 0
+    armor_roots_with_inserted_plates = 0
+    locked_plate_nodes_inserted = 0
+    ammo_packs_filled = 0
+    ammo_nodes_inserted = 0
     other_default_presets = 0
     for preset in raw_presets.values():
         root_tpl = preset.get("_encyclopedia")
@@ -238,6 +312,18 @@ def main() -> int:
                     "basePrice": root_price,
                 }
             ]
+            if root_tpl in equipment_tpls:
+                extra_nodes = build_locked_plate_nodes(item_templates[root_tpl], price_book)
+                if extra_nodes:
+                    nodes.extend(extra_nodes)
+                    armor_roots_with_inserted_plates += 1
+                    locked_plate_nodes_inserted += len(extra_nodes)
+            elif item_templates[root_tpl].get("_parent") == AMMO_PACK_PARENT:
+                ammo_node = build_ammo_pack_child(item_templates[root_tpl], price_book)
+                if ammo_node is not None:
+                    nodes.append(ammo_node)
+                    ammo_packs_filled += 1
+                    ammo_nodes_inserted += 1
         if any(node["basePrice"] is None for node in nodes):
             if len(nodes) > 1:
                 unpriced_composites += 1
@@ -279,6 +365,10 @@ def main() -> int:
             "defaultPresets": len(default_presets),
             "weaponPresets": weapon_preset_count,
             "equipmentPresets": equipment_preset_count,
+            "armorRootsWithInsertedPlates": armor_roots_with_inserted_plates,
+            "lockedPlateNodesInserted": locked_plate_nodes_inserted,
+            "ammoPacksFilled": ammo_packs_filled,
+            "ammoNodesInserted": ammo_nodes_inserted,
             "otherDefaultPresetsIgnored": other_default_presets,
             "unpricedSingleRoots": unpriced_roots,
             "unpricedCompositeRoots": unpriced_composites,

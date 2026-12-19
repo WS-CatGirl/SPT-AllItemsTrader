@@ -11,8 +11,8 @@
   - Unlimited stock by default and the default SPT trader resupply cadence (3600 s). Not listed on the flea market.
   - Avatar and texts are bilingual: Chinese for the `ch` game locale, English for every other locale.
 - **All-items catalogue (generated from the local 4.1.6 baseline data)**
-  - **4114 root offers** by default: 4113 baseline items + 1 custom All-Keys SICC, made of **5747 item records**.
-  - Guns and armour/helmets use the default **complete weapon/equipment presets**, including attachments, armour plates and ammo in magazines. Every eligible template is also offered as its own root item.
+  - **4114 root offers** by default: 4113 baseline items + 1 custom All-Keys SICC, made of **5980 item records**.
+  - Guns and armour/helmets use the default **complete weapon/equipment presets**, including attachments, armour plates and ammo in magazines. Outside those presets, 7 armour roots also receive 20 locked built-in plates and 213 ammo packs receive a full default ammo stack. Every eligible template is also offered as its own root item.
   - No filtering by `QuestItem`, `IsUnbuyable`, `IsUnsaleable`, `DiscardingBlock` or `CanSellOnRagfair=false`.
   - Items added at runtime by content mods are not included; only the baseline `catalog.json` shipped with the mod is used.
 - **All-Keys SICC**
@@ -88,7 +88,7 @@ File: `SPT_Runtime\user\mods\Furina-Trader\Data\config.json`. Keep your edits wh
 ## Pricing, stock and catalogue rules
 
 1. **Base catalogue**: generated from the local SPT 4.1.6 baseline `items.json`. It contains templates with `_type == "Item"` and a non-empty `_props.Prefab.path` (4469). Excluded: 120 `_type=Node` templates and 84 Item templates with an empty prefab path.
-2. **Default presets**: guns use the default weapon presets with `_encyclopedia` in `globals.json → ItemPresets`; armour/helmets use the default equipment presets with `_encyclopedia`. Everything else becomes a single-root offer. There are 4469 root candidates, of which 4113 can be fully priced by default.
+2. **Default presets and completion**: guns use the default weapon presets with `_encyclopedia` in `globals.json → ItemPresets`; armour/helmets use the default equipment presets with `_encyclopedia`. Everything else becomes a single-root offer; among those, armour/helmets without a default preset receive the built-in plates exposed by each slot's first `locked=true` filter (7 roots, 20 child nodes), and ammo packs receive the first full stack allowed by their first stack slot (213 roots, 213 child nodes). There are 4469 root candidates, of which 4113 can be fully priced by default.
 3. **Unit base price for a template** (first available wins): `priceOverrides[template ID]` → baseline `prices.json` → `handbook.json` price if greater than 0.
 4. **Root offer price** = sum of base prices of **all nodes** in the tree × `priceMultiplier`, rounded to an integer rouble with `AwayFromZero`, minimum 1 rouble. If any node has no price, the root is skipped until `priceOverrides` supplies one.
 5. **Stock**: roots default to `UnlimitedCount=true` and `StackObjectsCount=9999999`. A root in `stockOverrides` gets `UnlimitedCount=false` and `StackObjectsCount=N`. Stock overrides apply to the root's template ID; stock is refreshed with SPT's trader reset every 3600 s (the default configured refresh interval).
@@ -136,16 +136,18 @@ dotnet build .\FurinaTrader.Client.csproj -c Release
 - A Python check compared `Server\Data\catalog.json` against the local 4.1.6 `items.json`, `prices.json` and `handbook.json`:
   - the 4469 root candidates exactly match items whose `_type=Item` and prefab path is non-empty;
   - every node template exists, parent indices are topologically ordered, and every node's `basePrice` follows the fallback rules;
-  - 4113 fully priced roots contain 5746 item records; all 4469 roots contain 6107 records; 354 unpriced roots and 5 unpriced children;
+  - 4113 fully priced roots contain 5979 item records; all 4469 roots contain 6340 records; 354 unpriced roots and 5 unpriced children;
+  - all 233 nodes added for the 7 armour roots (20 locked plates) and 213 ammo packs (213 cartridges) have a baseline price, with correct parent indices and slots;
   - 241 keys are unique and equal the Key-class descendant set; custom SICC/trader IDs do not collide with baseline data;
   - `trader.json` has 4 loyalty levels, the expected resupply value and avatar path.
 - No game DLL is copied; default `bin\Release\` contains only self-built artifacts and `Data\`.
 
 ### Not yet verified (you must confirm in game)
 
-- No game, launcher or SPT server was started for runtime testing. No in-game purchase, unpack or stash check has been done.
+- The mod author did not start the game, launcher or SPT server for runtime testing, and has not performed an in-game purchase, unpack or stash check.
+- User-side run record (local time, 2026-12-19): after fixing the casing of the `QuestAssort` keys, the server started successfully; the log shows the client requesting Furina's avatar `/files/trader/avatar/furina_trader.jpg` and the offer list `getTraderAssort/50a657066b26143f24f86f09`. Purchase, unpack and stash checks are still unverified.
 - The client Harmony patch has not been tried in 4.1.6 in practice (confirmation UI, cancel, error/rollback messages, UI refresh after the SICC is consumed).
-- Runtime coexistence with the server/client and `BlueheadsAIOTrader` was not tested; only static compatibility was checked.
+- Full runtime coexistence with the server/client and `BlueheadsAIOTrader` is unverified; user-side logs show both loading in the same startup, but interactions such as buying and unpacking have not been specifically tested.
 - Items added by content mods (WTT etc.) are not in the baseline catalogue by design.
 - Loading/scrolling performance of 4114 root offers in the trader UI under load was not measured.
 
@@ -153,7 +155,7 @@ dotnet build .\FurinaTrader.Client.csproj -c Release
 
 1. Before launching, confirm backups and install paths. After launch search the server log for `[Furina-Trader]`: expect `Registered trader 50a657066b26143f24f86f09` and root-offer stats, with no `Fatal error`. The BepInEx log should show the plugin loading.
 2. The trader list should show "Furina" (Chinese UI: "芙宁娜") with the custom avatar and description; opening it should load the offers (around 4114 roots by default, unless you changed config).
-3. Spot-check: a gun with attachments and ammo in its magazine, armour/helmet with plates, a container with contents, the original SICC, the custom All-Keys SICC and a quest key (e.g. `Quest Drugs Key`).
+3. Spot-check: a gun with attachments and ammo in its magazine, armour/helmet with plates (in particular one of the 7 fixed ones such as `item_equipment_helmet_6b47covered_winter`), an ammo pack (e.g. `ammo_box_556x45_xx_m193ball`, which should contain its full ammo stack), the original SICC, the custom All-Keys SICC and a quest key (e.g. `Quest Drugs Key`).
 4. Buy the All-Keys SICC with enough roubles (1,759,720 roubles at the default multiplier 1.0). In the stash its right-click menu should offer "Unpack" and no "Open"; it should not offer Unpack in a raid.
 5. Click Unpack: a confirmation dialog should appear. Cancel and verify the SICC is still there with no new keys.
 6. Confirm with enough free stash space: you should receive 241 keys (including 3 quest keys, 14 keycards and the 1×2 `item_key_labyrinth_torch`), all non-FiR, duplicates of keys you already own included, and the SICC is gone.
@@ -164,7 +166,7 @@ dotnet build .\FurinaTrader.Client.csproj -c Release
 ## References and acknowledgements
 
 - **The SPT team and Escape from Tarkov / Battlestate Games**: the local SPT 4.1.6 runtime DLLs (`SPTarkov.Server.Core.dll`, `Assembly-CSharp.dll`, etc.) and baseline database were used to verify 4.1.6 APIs. No game/SPT DLLs or raw data files are bundled or redistributed. Thanks to the SPT community.
-- **BlueheadsAIOTrader (the previously installed all-items trader)**: used only as a reference for API usage and data formats — how a custom trader is registered in SPT 4.1.6 (`TradersTable`, `TraderConfig`, `ImageRouter`, `LocaleTable` transformers), the `TraderBase` / offer JSON shape, and the pointer to the native client "Unpack" entry point via `SingleUseContainer` and `BaseItemContextInteractions.UnpackItem`. No business code, proprietary template/trader IDs, data tables or avatar assets were copied; this mod does not depend on its DLLs or data. Its author, repository URL and license still need verification and will be added once a reliable source is available (the local installation contains none of that metadata).
+- **Bluehead's AIO Trader (AIOTrader-For-SPT; the previous local installation is named BlueheadsAIOTrader)**: by bluehead, repository <https://github.com/bluehead24/AIOTrader-For-SPT>, MIT License (Copyright (c) 2025 bluehead). Used as a reference for SPT 4.1.6 custom-trader API usage and data formats (`TradersTable`, `TraderConfig`, `ImageRouter`, `LocaleTable` transformers, `TraderBase` and offer fields), and for the pointer to the native "Unpack" entry point via `SingleUseContainer` / `BaseItemContextInteractions.UnpackItem`. The idea of filling built-in locked plates on armour outside the default presets and default ammo in ammo packs was inspired by its `InsertLockedPlate` / `InsertAmmoPack`; this repository's generator implements it independently from the baseline templates. No source code, trader/template/item IDs, data tables or avatar assets were copied; this mod does not depend on its DLLs or installation directory.
 - **Read-only decompilation of the local SPT 4.1.6 DLLs**: used to check the actual signatures and behaviour of `CustomItemService`, `InventoryHelper`, `InventoryController.OpenRandomLootContainer`, and the client's `SingleUseContainer` / `BaseItemContextInteractions` / `ItemUiContext`; only for interface verification.
 
 ## License
