@@ -168,9 +168,11 @@ public sealed class ModEntry : IOnLoad
             Dialogue = new Dictionary<string, List<string>?>(),
             QuestAssort = new Dictionary<string, Dictionary<MongoId, MongoId>>
             {
-                ["Started"] = new(),
-                ["Success"] = new(),
-                ["Fail"] = new(),
+                // SPT 4.1.6 PostDbLoadService.ValidateQuestAssortUnlocksExist
+                // reads these three keys with exact lowercase names.
+                ["started"] = new(),
+                ["success"] = new(),
+                ["fail"] = new(),
             },
         };
 
