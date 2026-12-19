@@ -2,7 +2,7 @@
 
 > SPT 4.1.6 双端模组：出售游戏内全部可用物品的商人，以及一个可以拆出全部 241 把钥匙的「全钥匙 SICC」。
 
-[English README](README.en.md) · [MIT License](LICENSE) · 作者：白丝小猫娘
+[English README](README.en.md) · [MIT License](LICENSE) · [第三方声明](THIRD_PARTY_NOTICES.md) · 作者：白丝小猫娘
 
 ## 功能概览
 
@@ -170,10 +170,14 @@ dotnet build .\FurinaTrader.Client.csproj -c Release
 8. 修改 `Data\config.json` 测试 `priceOverrides`（例：给一把默认因缺价未上架的物品补价）、`stockOverrides`、`excludedTemplates`，重启后确认生效、日志有统计；把 `enabled` 改为 `false` 后确认商人与 SICC 都不再出现。最后恢复默认配置。
 9. 卸载测试：移走两个安装目录后重启，确认临时模板与商人不再存在（不会改玩家存档或基准数据）。
 
-## 参考来源与致谢
+## 特别鸣谢
+
+- **开发到护甲内嵌插板与弹药包子物品补全时**：我们参考了 **@bluehead24（bluehead）** 的 **[AIOTrader-For-SPT](https://github.com/bluehead24/AIOTrader-For-SPT)** 中 `InsertLockedPlate` 与 `InsertAmmoPack` 的实现。其中“**单节点护甲根按槽位首个 `locked=true` 过滤补上锁定插板**”以及“**弹药包按首个堆叠槽补上默认弹药栈，并写入对应的 `StackObjectsCount`**”的逻辑被改编并独立实现在本项目的 [generate_catalog.py](tools/generate_catalog.py) 中。没有复制其源代码、商人/模板/物品 ID、数据表或头像等资源。原项目采用 MIT License（Copyright (c) 2025 bluehead），许可证原文见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+- **开发 SPT 4.1.6 自定义商人注册时**：参考了 @bluehead24（bluehead）的 AIOTrader-For-SPT 中自定义商人的接口用法与数据格式（`TradersTable`、`TraderConfig`、`ImageRouter`、`LocaleTable` 的 transformer、`TraderBase` 与报价表字段）；本项目的注册、本地化与报价生成逻辑为独立实现，不依赖它的 DLL 或安装目录。
+
+### 其他参考来源
 
 - **SPT 团队与《逃离塔科夫》/ Battlestate Games**：本机 SPT 4.1.6 的 `SPTarkov.Server.Core.dll`、`Assembly-CSharp.dll` 等运行时 DLL 与基准数据库用于核验 4.1.6 的 API；模组不包含或再分发任何游戏/SPT DLL 或原始数据文件。感谢 SPT 社区。
-- **Bluehead 的 AIO Trader（AIOTrader-For-SPT；本机旧安装副本位于 BlueheadsAIOTrader）**：作者 bluehead，仓库 <https://github.com/bluehead24/AIOTrader-For-SPT>，MIT License（Copyright (c) 2025 bluehead）。参考了其 SPT 4.1.6 自定义商人的接口用法与数据格式（`TradersTable`、`TraderConfig`、`ImageRouter`、`LocaleTable` 的 transformer、`TraderBase` 与报价表字段），以及 `SingleUseContainer` / `BaseItemContextInteractions.UnpackItem` 的原版「拆开」入口线索。未进默认预设的护甲补内置锁定插板、弹药包补默认弹药的做法受其 `InsertLockedPlate` / `InsertAmmoPack` 思路启发，但本仓库的生成器直接按基准模板重新实现。没有复制其源码、商人/模板/物品 ID、数据表或头像等资源；本模组不依赖它的 DLL 或安装目录。
 - **SPT 4.1.6 本机 DLL 的只读反编译**：用于核对 `CustomItemService`、`InventoryHelper`、`InventoryController.OpenRandomLootContainer`、客户端 `SingleUseContainer` / `BaseItemContextInteractions` / `ItemUiContext` 的实际签名与行为；这些内容仅用于接口核验。
 
 ## 许可证

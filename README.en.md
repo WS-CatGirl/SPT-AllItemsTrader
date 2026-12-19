@@ -2,7 +2,7 @@
 
 > A dual-side SPT 4.1.6 mod: a trader that sells every usable item in Tarkov, plus an "All-Keys SICC" that releases all 241 keys at once.
 
-[中文 README](README.md) · [MIT License](LICENSE) · Author: 白丝小猫娘
+[中文 README](README.md) · [MIT License](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md) · Author: 白丝小猫娘
 
 ## Features
 
@@ -164,10 +164,14 @@ dotnet build .\FurinaTrader.Client.csproj -c Release
 8. Change `Data\config.json` to test `priceOverrides` (for example, give a price to an item skipped for missing price), `stockOverrides` and `excludedTemplates`; restart and confirm they take effect with matching log stats. Set `enabled` to `false` and confirm the trader and SICC disappear. Restore defaults at the end.
 9. Uninstall test: remove both installed directories and restart; the temporary template and trader should be gone (profiles and baseline data are untouched).
 
-## References and acknowledgements
+## Special thanks
+
+- **When developing built-in plate and ammo-pack child completion**: we referenced the `InsertLockedPlate` and `InsertAmmoPack` implementations in **[@bluehead24 (bluehead)'s AIOTrader-For-SPT](https://github.com/bluehead24/AIOTrader-For-SPT)**. The logic for adding the locked plate exposed by the first `locked=true` filter of a single-root armour item, and for adding an ammo pack's default cartridge stack from its first stack slot with the matching `StackObjectsCount`, was adapted and independently implemented in this repository's [generate_catalog.py](tools/generate_catalog.py). No source code, trader/template/item IDs, data tables or avatar assets were copied. The original project is MIT licensed (Copyright (c) 2025 bluehead); the verbatim licence text is in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- **When developing SPT 4.1.6 custom-trader registration**: @bluehead24 (bluehead)'s AIOTrader-For-SPT was referenced for custom-trader API usage and data formats (`TradersTable`, `TraderConfig`, `ImageRouter`, `LocaleTable` transformers, `TraderBase` and offer fields). Registration, localisation and offer generation in this project are independently implemented and do not depend on its DLLs or installation directory.
+
+### Other references
 
 - **The SPT team and Escape from Tarkov / Battlestate Games**: the local SPT 4.1.6 runtime DLLs (`SPTarkov.Server.Core.dll`, `Assembly-CSharp.dll`, etc.) and baseline database were used to verify 4.1.6 APIs. No game/SPT DLLs or raw data files are bundled or redistributed. Thanks to the SPT community.
-- **Bluehead's AIO Trader (AIOTrader-For-SPT; the previous local installation is named BlueheadsAIOTrader)**: by bluehead, repository <https://github.com/bluehead24/AIOTrader-For-SPT>, MIT License (Copyright (c) 2025 bluehead). Used as a reference for SPT 4.1.6 custom-trader API usage and data formats (`TradersTable`, `TraderConfig`, `ImageRouter`, `LocaleTable` transformers, `TraderBase` and offer fields), and for the pointer to the native "Unpack" entry point via `SingleUseContainer` / `BaseItemContextInteractions.UnpackItem`. The idea of filling built-in locked plates on armour outside the default presets and default ammo in ammo packs was inspired by its `InsertLockedPlate` / `InsertAmmoPack`; this repository's generator implements it independently from the baseline templates. No source code, trader/template/item IDs, data tables or avatar assets were copied; this mod does not depend on its DLLs or installation directory.
 - **Read-only decompilation of the local SPT 4.1.6 DLLs**: used to check the actual signatures and behaviour of `CustomItemService`, `InventoryHelper`, `InventoryController.OpenRandomLootContainer`, and the client's `SingleUseContainer` / `BaseItemContextInteractions` / `ItemUiContext`; only for interface verification.
 
 ## License
