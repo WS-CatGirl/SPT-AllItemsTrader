@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using BepInEx;
@@ -26,7 +27,8 @@ public sealed class ClientPlugin : BaseUnityPlugin
         {
             _harmony = new Harmony(FurinaConstants.ClientPluginGuid);
             _harmony.PatchAll(typeof(UnpackItemPatch));
-            Logger.LogInfo("Furina-Trader client ready: the All-Keys SICC confirmation hook is installed.");
+            _harmony.PatchAll(typeof(TraderOfferOrderPatch));
+            Logger.LogInfo("Furina-Trader client ready: the All-Keys SICC confirmation and first-offer hooks are installed.");
         }
         catch (Exception ex)
         {
@@ -38,6 +40,60 @@ public sealed class ClientPlugin : BaseUnityPlugin
     {
         _harmony?.UnpatchSelf();
         _harmony = null;
+    }
+}
+
+/// <summary>
+/// The vanilla trader screen sorts the grid again on the client with
+/// ItemSorter.Sort (ammo, ammo boxes, grenades, magazines, meds, mods and
+/// weapons first), so the server's item order alone cannot keep the custom
+/// SingleUseContainer on top. Pin it to the front whenever it is present in
+/// the prepared trader grid. Other items keep their relative order, and a
+/// loyalty tab that does not contain the SICC is left untouched.
+/// </summary>
+[HarmonyPatch(typeof(TraderDealScreen), nameof(TraderDealScreen.PrepareTraderGrid))]
+internal static class TraderOfferOrderPatch
+{
+    private static void Postfix(ref IReadOnlyCollection<Item> __result)
+    {
+        try
+        {
+            if (__result is null || __result.Count == 0)
+            {
+                return;
+            }
+
+            Item? target = null;
+            foreach (var item in __result)
+            {
+                if (item is not null &&
+                    string.Equals(item.StringTemplateId, FurinaConstants.SiccTemplateId, StringComparison.OrdinalIgnoreCase))
+                {
+                    target = item;
+                    break;
+                }
+            }
+
+            if (target is null)
+            {
+                return;
+            }
+
+            var reordered = new List<Item>(__result.Count) { target };
+            foreach (var item in __result)
+            {
+                if (!ReferenceEquals(item, target))
+                {
+                    reordered.Add(item);
+                }
+            }
+
+            __result = reordered;
+        }
+        catch (Exception ex)
+        {
+            ClientPlugin.Log?.LogWarning("Furina-Trader offer-order postfix failed; leaving vanilla order: " + ex);
+        }
     }
 }
 

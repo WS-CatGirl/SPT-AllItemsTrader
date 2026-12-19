@@ -1,18 +1,20 @@
 namespace FurinaTrader.Server;
 
 /// <summary>
-/// Localization keys added for the trader and the custom SICC. Chinese is used
-/// for the game's "ch" locale; every other locale falls back to English.
+/// Localization keys added for the trader and the custom SICC. The trader name
+/// is identical in every locale; other texts use Chinese for the game's "ch"
+/// locale and English for every other locale.
 /// </summary>
 internal static class LocalizationTexts
 {
+    public const string TraderDisplayName = "芙宁娜 (Furina)";
+
     public static bool IsChinese(string? language) =>
         !string.IsNullOrEmpty(language) &&
         (language.StartsWith("ch", System.StringComparison.OrdinalIgnoreCase) ||
          language.StartsWith("zh", System.StringComparison.OrdinalIgnoreCase));
 
-    public static string TraderName(string? language) =>
-        IsChinese(language) ? "芙宁娜" : "Furina";
+    public static string TraderName(string? language) => TraderDisplayName;
 
     public static string TraderLocation(string? language) =>
         IsChinese(language) ? "藏身处" : "Hideout";
