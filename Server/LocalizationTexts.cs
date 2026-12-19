@@ -1,28 +1,40 @@
 namespace FurinaTrader.Server;
 
 /// <summary>
-/// Localization keys added for the trader and the custom SICC. The trader name
-/// is identical in every locale; other texts use Chinese for the game's "ch"
-/// locale and English for every other locale.
+/// Localization keys added for the four traders and the custom SICC. Display
+/// names use the same "中文 (English)" form in every locale; other texts use
+/// Chinese for the game's "ch" locale and English for every other locale.
 /// </summary>
 internal static class LocalizationTexts
 {
-    public const string TraderDisplayName = "芙宁娜 (Furina)";
-
     public static bool IsChinese(string? language) =>
         !string.IsNullOrEmpty(language) &&
         (language.StartsWith("ch", System.StringComparison.OrdinalIgnoreCase) ||
          language.StartsWith("zh", System.StringComparison.OrdinalIgnoreCase));
 
-    public static string TraderName(string? language) => TraderDisplayName;
-
     public static string TraderLocation(string? language) =>
         IsChinese(language) ? "藏身处" : "Hideout";
 
-    public static string TraderDescription(string? language) =>
-        IsChinese(language)
-            ? "来自枫丹的猫娘商人，出售塔科夫中所有可用的物品，也出售能一次拆出全部钥匙的全钥匙 SICC。"
-            : "A catgirl merchant from Fontaine who sells every usable item in Tarkov, plus the All-Keys SICC that releases every key in one go.";
+    public static string TraderDescription(string? language, TraderKind kind)
+    {
+        var chinese = IsChinese(language);
+        return kind switch
+        {
+            TraderKind.Rossi => chinese
+                ? "钥匙商人：出售全部 241 把钥匙、原版 SICC 与全钥匙 SICC。"
+                : "Key trader: all 241 keys, the original SICC, and the All-Keys SICC.",
+            TraderKind.Furina => chinese
+                ? "枪械与配件商人：出售全部可用枪械及武器配件，整枪按完整子物品树出售。"
+                : "Firearms and attachments trader: all available firearms and weapon attachments, with weapon presets sold as complete item trees.",
+            TraderKind.Kei => chinese
+                ? "弹药商人：出售全部子弹类弹药以及弹药盒/弹药包。"
+                : "Ammunition trader: all bullet-type ammunition plus ammo boxes and ammo packs.",
+            TraderKind.Ceobo => chinese
+                ? "杂物商人：出售其余所有未归入其他商人的可用物品。"
+                : "Miscellaneous trader: every other available item not covered by the other traders.",
+            _ => string.Empty,
+        };
+    }
 
     public static string SiccName(string? language) =>
         IsChinese(language) ? "全钥匙 SICC" : "All-Keys SICC";

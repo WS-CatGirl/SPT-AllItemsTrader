@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
+using System.Reflection.Emit;
 using System.Threading;
 using System.Threading.Tasks;
 using BepInEx;
@@ -7,6 +9,7 @@ using BepInEx.Logging;
 using EFT;
 using EFT.InventoryLogic;
 using EFT.UI;
+using EFT.UI.DragAndDrop;
 using FurinaTrader.Shared;
 using HarmonyLib;
 
@@ -44,56 +47,84 @@ public sealed class ClientPlugin : BaseUnityPlugin
 }
 
 /// <summary>
-/// The vanilla trader screen sorts the grid again on the client with
-/// ItemSorter.Sort (ammo, ammo boxes, grenades, magazines, meds, mods and
-/// weapons first), so the server's item order alone cannot keep the custom
-/// SingleUseContainer on top. Pin it to the front whenever it is present in
-/// the prepared trader grid. Other items keep their relative order, and a
-/// loyalty tab that does not contain the SICC is left untouched.
+/// The final trader grid order is produced inside TradingGridView.ApplyFilter:
+/// it calls ItemSorter.Sort and then builds the Grid from that list. Sorting
+/// also runs again whenever a filter changes, so a postfix on
+/// TraderDealScreen.PrepareTraderGrid (or on the Show path) is undone here.
+/// This transpiler inserts a call right after the ItemSorter.Sort call in
+/// ApplyFilter and pins the custom All-Keys SICC to the first slot of that
+/// final list whenever it is present. Other items keep their relative order,
+/// and a filtered view that does not contain the SICC is untouched.
 /// </summary>
-[HarmonyPatch(typeof(TraderDealScreen), nameof(TraderDealScreen.PrepareTraderGrid))]
+[HarmonyPatch(typeof(TradingGridView), nameof(TradingGridView.ApplyFilter))]
 internal static class TraderOfferOrderPatch
 {
-    private static void Postfix(ref IReadOnlyCollection<Item> __result)
+    private static readonly MethodInfo PinFirstMethod =
+        AccessTools.Method(typeof(TraderOfferOrderPatch), nameof(PinSiccFirst));
+
+    [HarmonyTranspiler]
+    private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+    {
+        var list = new List<CodeInstruction>(instructions);
+        for (var i = 0; i < list.Count; i++)
+        {
+            if (list[i].operand is MethodInfo called &&
+                called.DeclaringType == typeof(ItemSorter) &&
+                called.Name == nameof(ItemSorter.Sort))
+            {
+                // IL_0052: call ItemSorter.Sort(...)
+                // IL_0057: stloc.0
+                // Inserting the call here leaves the returned List<Item> on the
+                // stack for stloc.0, exactly like the original call did.
+                list.Insert(i + 1, new CodeInstruction(OpCodes.Call, PinFirstMethod));
+                ClientPlugin.Log?.LogInfo(
+                    "Furina-Trader offer-order transpiler pinned ItemSorter.Sort inside TradingGridView.ApplyFilter.");
+                return list;
+            }
+        }
+
+        ClientPlugin.Log?.LogWarning(
+            "Furina-Trader could not find ItemSorter.Sort in TradingGridView.ApplyFilter; the custom SICC may not be shown first.");
+        return list;
+    }
+
+    /// <summary>Called by the inserted IL immediately after ItemSorter.Sort.</summary>
+    private static List<Item> PinSiccFirst(List<Item> sorted)
     {
         try
         {
-            if (__result is null || __result.Count == 0)
+            if (sorted is null || sorted.Count < 2)
             {
-                return;
+                return sorted!;
             }
 
-            Item? target = null;
-            foreach (var item in __result)
+            var index = -1;
+            for (var i = 0; i < sorted.Count; i++)
             {
+                var item = sorted[i];
                 if (item is not null &&
                     string.Equals(item.StringTemplateId, FurinaConstants.SiccTemplateId, StringComparison.OrdinalIgnoreCase))
                 {
-                    target = item;
+                    index = i;
                     break;
                 }
             }
 
-            if (target is null)
+            if (index <= 0)
             {
-                return;
+                return sorted;
             }
 
-            var reordered = new List<Item>(__result.Count) { target };
-            foreach (var item in __result)
-            {
-                if (!ReferenceEquals(item, target))
-                {
-                    reordered.Add(item);
-                }
-            }
-
-            __result = reordered;
+            var target = sorted[index];
+            sorted.RemoveAt(index);
+            sorted.Insert(0, target);
         }
         catch (Exception ex)
         {
-            ClientPlugin.Log?.LogWarning("Furina-Trader offer-order postfix failed; leaving vanilla order: " + ex);
+            ClientPlugin.Log?.LogWarning("Furina-Trader first-offer pin failed; leaving ItemSorter order: " + ex);
         }
+
+        return sorted!;
     }
 }
 

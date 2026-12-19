@@ -8,17 +8,24 @@ namespace FurinaTrader.Server;
 /// <summary>Shape of Data/config.jsonc as written by hand.</summary>
 public sealed class ModConfig
 {
+    [JsonPropertyName("enabled")]
     public bool Enabled { get; set; } = true;
     /// <summary>
     /// false: bundled 4.1.6 baseline snapshot; true: build from the live
     /// template/preset/price tables after other mods have loaded.
     /// </summary>
+    [JsonPropertyName("enable_mode_items")]
     public bool EnableModeItems { get; set; }
+    [JsonPropertyName("priceMultiplier")]
     public double PriceMultiplier { get; set; } = 1.0;
     /// <summary>Roubles used for a node without override, price book or handbook price.</summary>
+    [JsonPropertyName("fallbackPrice")]
     public double FallbackPrice { get; set; } = 30000;
+    [JsonPropertyName("priceOverrides")]
     public Dictionary<string, double>? PriceOverrides { get; set; }
+    [JsonPropertyName("stockOverrides")]
     public Dictionary<string, double>? StockOverrides { get; set; }
+    [JsonPropertyName("excludedTemplates")]
     public List<string>? ExcludedTemplates { get; set; }
 }
 

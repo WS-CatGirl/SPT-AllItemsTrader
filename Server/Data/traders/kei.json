@@ -1,5 +1,5 @@
 {
-    "_id": "50a657066b26143f24f86f09",
+    "_id": "60cbe772fe891e0c2ad159c7",
     "working": true,
     "availableInRaid": false,
     "items_buy": {
@@ -48,11 +48,11 @@
         "id_list": []
     },
     "customization_seller": false,
-    "name": "芙宁娜 (Furina)",
-    "surname": "芙宁娜 (Furina)",
-    "nickname": "芙宁娜 (Furina)",
+    "name": "凯伊 (Kei)",
+    "surname": "凯伊 (Kei)",
+    "nickname": "凯伊 (Kei)",
     "location": "Hideout",
-    "avatar": "/files/trader/avatar/furina_trader.jpg",
+    "avatar": "/files/trader/avatar/kei.jpg",
     "balance_rub": 5000000,
     "balance_dol": 5000000,
     "balance_eur": 5000000,

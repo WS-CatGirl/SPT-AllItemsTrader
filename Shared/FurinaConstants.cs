@@ -15,13 +15,15 @@ public static class FurinaConstants
     public const string License = "MIT";
 
     public const string SiccTemplateId = "b6f0079070ece11c171acff9";
-    public const string TraderId = "50a657066b26143f24f86f09";
     public const string OriginalSiccTemplateId = "5d235bb686f77443f4331278";
     public const string RandomLootContainerParentTemplateId = "62f109593b54472778797866";
     public const string RoublesTemplateId = "5449016a4bdc2d6f028b456f";
 
-    public const string TraderAvatarRoute = "/files/trader/avatar/furina_trader.jpg";
-    public const string TraderAvatarRouteKey = "/files/trader/avatar/furina_trader";
-    public const string TraderAvatarFileName = "avatar.jpg";
+    // Furina keeps the id that earlier verified builds already used.
+    public const string FurinaTraderId = "50a657066b26143f24f86f09";
+    public const string RossiTraderId = "bae2ba4b12f0eb254c80af7e";
+    public const string KeiTraderId = "60cbe772fe891e0c2ad159c7";
+    public const string CeoboTraderId = "964f0c4187f5d341b97fe368";
+
     public const string SiccKeyCount = "241";
 }

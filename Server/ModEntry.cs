@@ -116,6 +116,10 @@ public sealed class ModEntry : IOnLoad
             return;
         }
 
+        _logger.Info(
+            $"[Furina-Trader] Config loaded: enabled=true, enable_mode_items={(_config.EnableModeItems ? "true" : "false")}.",
+            null);
+
         CatalogDocument? catalog;
         if (_config.EnableModeItems)
         {
@@ -167,66 +171,97 @@ public sealed class ModEntry : IOnLoad
             return;
         }
 
-        if (!BuildAssort(catalog!, sicc, out var items, out var scheme, out var loyalty, out var rootOffers))
+        if (!BuildAssorts(catalog!, sicc, out var buckets))
         {
             return;
         }
 
-        var traderBase = LoadTraderBase();
-        if (traderBase is null)
+        var traderBases = new Dictionary<TraderKind, TraderBase>();
+        foreach (var definition in TraderDefinitions.All)
         {
-            return;
+            var baseData = LoadTraderBase(definition);
+            if (baseData is null)
+            {
+                return;
+            }
+
+            traderBases[definition.Kind] = baseData;
         }
 
-        var trader = new Trader
+        foreach (var definition in TraderDefinitions.All)
         {
-            Base = traderBase,
-            Assort = new TraderAssort
+            if (_tradersTable.ContainsKey(definition.Id))
             {
-                NextResupply = ResupplySeconds,
-                Items = items,
-                BarterScheme = scheme,
-                LoyalLevelItems = loyalty,
-            },
-            Dialogue = new Dictionary<string, List<string>?>(),
-            QuestAssort = new Dictionary<string, Dictionary<MongoId, MongoId>>
-            {
-                // SPT 4.1.6 PostDbLoadService.ValidateQuestAssortUnlocksExist
-                // reads these three keys with exact lowercase names.
-                ["started"] = new(),
-                ["success"] = new(),
-                ["fail"] = new(),
-            },
-        };
-
-        if (!_tradersTable.TryAdd(FurinaConstants.TraderId, trader))
-        {
-            _logger.Error(
-                $"[Furina-Trader] Trader id {FurinaConstants.TraderId} already exists; refusing to overwrite it.",
-                null);
-            return;
+                _logger.Error(
+                    $"[Furina-Trader] Trader id {definition.Id} ({definition.Key}) already exists; refusing to overwrite it or to register the other traders.",
+                    null);
+                return;
+            }
         }
 
         var refresh = _traderConfig.UpdateTimeDefault > 0 ? _traderConfig.UpdateTimeDefault : ResupplySeconds;
-        _traderConfig.UpdateTime.Add(new UpdateTime
+        var totalOffers = 0;
+        var totalRecords = 0;
+        foreach (var definition in TraderDefinitions.All)
         {
-            Name = FurinaConstants.ModName,
-            TraderId = FurinaConstants.TraderId,
-            Seconds = new MinMax<int>(refresh, refresh),
-        });
+            var bucket = buckets[definition.Kind];
+            var trader = new Trader
+            {
+                Base = traderBases[definition.Kind],
+                Assort = new TraderAssort
+                {
+                    NextResupply = ResupplySeconds,
+                    Items = bucket.Items,
+                    BarterScheme = bucket.Scheme,
+                    LoyalLevelItems = bucket.Loyalty,
+                },
+                Dialogue = new Dictionary<string, List<string>?>(),
+                QuestAssort = new Dictionary<string, Dictionary<MongoId, MongoId>>
+                {
+                    // SPT 4.1.6 PostDbLoadService.ValidateQuestAssortUnlocksExist
+                    // reads these three keys with exact lowercase names.
+                    ["started"] = new(),
+                    ["success"] = new(),
+                    ["fail"] = new(),
+                },
+            };
 
-        var avatarPath = Path.Combine(_dataDir, FurinaConstants.TraderAvatarFileName);
-        if (File.Exists(avatarPath))
-        {
-            _imageRouter.AddRoute(FurinaConstants.TraderAvatarRouteKey, avatarPath);
-        }
-        else
-        {
-            _logger.Warning($"[Furina-Trader] Avatar file not found at {avatarPath}; trader is registered without a local avatar route.", null);
+            if (!_tradersTable.TryAdd(definition.Id, trader))
+            {
+                _logger.Error(
+                    $"[Furina-Trader] Trader id {definition.Id} ({definition.Key}) already exists; refusing to overwrite it.",
+                    null);
+                return;
+            }
+
+            _traderConfig.UpdateTime.Add(new UpdateTime
+            {
+                Name = FurinaConstants.ModName + " " + definition.EnglishName,
+                TraderId = definition.Id,
+                Seconds = new MinMax<int>(refresh, refresh),
+            });
+
+            var avatarPath = TraderDefinitions.AvatarPath(_dataDir, definition);
+            if (File.Exists(avatarPath))
+            {
+                _imageRouter.AddRoute(definition.AvatarRouteKey, avatarPath);
+            }
+            else
+            {
+                _logger.Warning(
+                    $"[Furina-Trader] Avatar file not found at {avatarPath}; {definition.Key} is registered without a local avatar route.",
+                    null);
+            }
+
+            totalOffers += bucket.RootOffers;
+            totalRecords += bucket.Items.Count;
+            _logger.Info(
+                $"[Furina-Trader] Registered trader {definition.Key} ({definition.Id}): {bucket.RootOffers} root offers, {bucket.Items.Count} item records.",
+                null);
         }
 
         _logger.Info(
-            $"[Furina-Trader] Registered trader {FurinaConstants.TraderId}: {rootOffers} root offers, {items.Count} item records. Custom SICC={(siccListingAdded ? "listed" : "not listed")}.",
+            $"[Furina-Trader] Registered traders={TraderDefinitions.All.Count}: {totalOffers} root offers, {totalRecords} item records. Custom SICC={(siccListingAdded ? "listed" : "not listed")} (Rossi).",
             null);
     }
 
@@ -393,7 +428,7 @@ public sealed class ModEntry : IOnLoad
     private bool ValidateSiccDefinition(SiccDefinition sicc)
     {
         if (sicc.TemplateId != FurinaConstants.SiccTemplateId ||
-            sicc.TraderId != FurinaConstants.TraderId ||
+            sicc.TraderId != FurinaConstants.RossiTraderId ||
             sicc.OriginalTemplateId != FurinaConstants.OriginalSiccTemplateId ||
             sicc.ParentTemplateId != FurinaConstants.RandomLootContainerParentTemplateId)
         {
@@ -501,7 +536,6 @@ public sealed class ModEntry : IOnLoad
 
     private void RegisterLocaleTexts()
     {
-        var traderId = FurinaConstants.TraderId;
         var siccId = FurinaConstants.SiccTemplateId;
 
         foreach (var pair in _localeTable.Global)
@@ -520,11 +554,15 @@ public sealed class ModEntry : IOnLoad
                     return data;
                 }
 
-                data[$"{traderId} FullName"] = LocalizationTexts.TraderName(language);
-                data[$"{traderId} FirstName"] = LocalizationTexts.TraderName(language);
-                data[$"{traderId} Nickname"] = LocalizationTexts.TraderName(language);
-                data[$"{traderId} Location"] = LocalizationTexts.TraderLocation(language);
-                data[$"{traderId} Description"] = LocalizationTexts.TraderDescription(language);
+                foreach (var definition in TraderDefinitions.All)
+                {
+                    data[$"{definition.Id} FullName"] = definition.DisplayName;
+                    data[$"{definition.Id} FirstName"] = definition.DisplayName;
+                    data[$"{definition.Id} Nickname"] = definition.DisplayName;
+                    data[$"{definition.Id} Location"] = LocalizationTexts.TraderLocation(language);
+                    data[$"{definition.Id} Description"] =
+                        LocalizationTexts.TraderDescription(language, definition.Kind);
+                }
 
                 data[$"{siccId} Name"] = LocalizationTexts.SiccName(language);
                 data[$"{siccId} ShortName"] = LocalizationTexts.SiccShortName(language);
@@ -535,60 +573,75 @@ public sealed class ModEntry : IOnLoad
         }
     }
 
-    private TraderBase? LoadTraderBase()
+    private TraderBase? LoadTraderBase(TraderDefinition definition)
     {
         try
         {
-            var baseData = _modHelper.GetJsonDataFromFile<TraderBase>(_dataDir, "trader.json");
+            var baseData = _modHelper.GetJsonDataFromFile<TraderBase>(
+                _dataDir,
+                definition.BaseDataRelativePath);
             if (baseData is null)
             {
-                _logger.Error("[Furina-Trader] trader.json is empty.", null);
+                _logger.Error($"[Furina-Trader] {definition.BaseDataRelativePath} is empty.", null);
                 return null;
             }
 
-            if (baseData.Id.ToString() != FurinaConstants.TraderId)
+            if (baseData.Id.ToString() != definition.Id.ToString())
             {
                 _logger.Error(
-                    $"[Furina-Trader] trader.json id {baseData.Id} does not match {FurinaConstants.TraderId}.",
+                    $"[Furina-Trader] {definition.BaseDataRelativePath} id {baseData.Id} does not match {definition.Id}.",
                     null);
                 return null;
             }
 
             if (baseData.LoyaltyLevels is null || baseData.LoyaltyLevels.Count == 0)
             {
-                _logger.Error("[Furina-Trader] trader.json has no loyaltyLevels.", null);
+                _logger.Error(
+                    $"[Furina-Trader] {definition.BaseDataRelativePath} has no loyaltyLevels.",
+                    null);
                 return null;
             }
 
+            baseData.Name = definition.DisplayName;
+            baseData.Surname = definition.DisplayName;
+            baseData.Nickname = definition.DisplayName;
+            baseData.Avatar = definition.AvatarRoute;
             baseData.NextResupply = ResupplySeconds;
-            baseData.Avatar ??= FurinaConstants.TraderAvatarRoute;
             return baseData;
         }
         catch (Exception ex)
         {
-            _logger.Error("[Furina-Trader] Cannot read trader.json: " + ex.Message, ex);
+            _logger.Error(
+                $"[Furina-Trader] Cannot read {definition.BaseDataRelativePath}: " + ex.Message,
+                ex);
             return null;
         }
     }
 
-    private bool BuildAssort(
+    private sealed class OfferBucket
+    {
+        public List<Item> Items { get; } = new();
+        public Dictionary<MongoId, List<List<BarterScheme>>> Scheme { get; } = new();
+        public Dictionary<MongoId, int> Loyalty { get; } = new();
+        public int RootOffers { get; set; }
+    }
+
+    private bool BuildAssorts(
         CatalogDocument catalog,
         SiccDefinition sicc,
-        out List<Item> items,
-        out Dictionary<MongoId, List<List<BarterScheme>>> scheme,
-        out Dictionary<MongoId, int> loyalty,
-        out int rootOffers)
+        out Dictionary<TraderKind, OfferBucket> buckets)
     {
-        items = new List<Item>(7000);
-        scheme = new Dictionary<MongoId, List<List<BarterScheme>>>();
-        loyalty = new Dictionary<MongoId, int>();
-        rootOffers = 0;
+        var bucketMap = TraderDefinitions.All.ToDictionary(d => d.Kind, _ => new OfferBucket());
+        buckets = bucketMap;
         siccListingAdded = false;
         var config = _config!;
+        var rossi = bucketMap[TraderKind.Rossi];
 
-        // Put the custom gift container at the head of the item list so it is
-        // the first offer shown by the trader. The original SICC remains a
-        // normal catalogue entry, and this offer stays independently excludable.
+        // Put the custom gift container at the head of Rossi's item list so it
+        // leads that trader's server-side order (the client pins it to the
+        // front of the final trading grid as well). The original SICC remains
+        // a normal catalogue entry on the same trader and stays independently
+        // excludable.
         if (!config.ExcludedTemplates.Contains(FurinaConstants.SiccTemplateId))
         {
             double basePrice;
@@ -610,7 +663,7 @@ public sealed class ModEntry : IOnLoad
                 }
             }
 
-            if (TryRoundPrice(basePrice, config.PriceMultiplier, out var price))
+            if (TryRoundPrice(basePrice, config.PriceMultiplier, out var siccPrice))
             {
                 var root = new Item
                 {
@@ -620,8 +673,8 @@ public sealed class ModEntry : IOnLoad
                     SlotId = "hideout",
                 };
                 ApplyRootStock(root.Template, root, config);
-                AddOffer(items, scheme, loyalty, new List<Item> { root }, price);
-                rootOffers++;
+                AddOffer(rossi.Items, rossi.Scheme, rossi.Loyalty, new List<Item> { root }, siccPrice);
+                rossi.RootOffers++;
                 siccListingAdded = true;
             }
             else
@@ -666,23 +719,40 @@ public sealed class ModEntry : IOnLoad
                 continue;
             }
 
+            var kind = TraderDefinitions.Classify(_templateTable, listing.Tpl);
+            var bucket = bucketMap[kind];
             var root = built[0];
             ApplyRootStock(root.Template, root, config);
-            AddOffer(items, scheme, loyalty, built, price);
-            rootOffers++;
+            AddOffer(bucket.Items, bucket.Scheme, bucket.Loyalty, built, price);
+            bucket.RootOffers++;
         }
 
+        var totalOffers = bucketMap.Values.Sum(b => b.RootOffers);
         var mode = config.EnableModeItems ? "runtime" : "baseline";
+        var perTrader = string.Join(
+            ", ",
+            TraderDefinitions.All.Select(d => $"{d.Key}={bucketMap[d.Kind].RootOffers}"));
         _logger.Info(
-            $"[Furina-Trader] Assort summary ({mode}): listings={catalog.Listings.Count}, offered={rootOffers}, " +
+            $"[Furina-Trader] Assort summary ({mode}): listings={catalog.Listings.Count}, offered={totalOffers}, " +
             $"fallbackPrice={config.FallbackPrice.ToString(CultureInfo.InvariantCulture)}, " +
-            $"skippedExcluded={skippedExcluded}, skippedMissingTemplate={skippedBadTemplate}, skippedBadShape={skippedBadShape}.",
+            $"skippedExcluded={skippedExcluded}, skippedMissingTemplate={skippedBadTemplate}, skippedBadShape={skippedBadShape}, " +
+            $"perTrader=[{perTrader}].",
             null);
 
-        if (rootOffers == 0)
+        if (totalOffers == 0)
         {
-            _logger.Error("[Furina-Trader] No offers were built; trader not registered.", null);
+            _logger.Error("[Furina-Trader] No offers were built; traders not registered.", null);
             return false;
+        }
+
+        foreach (var definition in TraderDefinitions.All)
+        {
+            if (bucketMap[definition.Kind].RootOffers == 0)
+            {
+                _logger.Warning(
+                    $"[Furina-Trader] Trader {definition.Key} has no offers (all excluded or unavailable?).",
+                    null);
+            }
         }
 
         return true;

@@ -1,6 +1,6 @@
 {
-  // Master switch. false disables the mod completely: no trader, no SICC
-  // template, no unpack handler and no offers are installed.
+  // Master switch for all four traders. false disables the mod completely:
+  // no SICC template, no traders, no offers and no unpack handler are installed.
   "enabled": true,
 
   // false: sell the bundled SPT 4.1.6 baseline catalogue and baseline prices.
@@ -24,6 +24,6 @@
   // root item is unlimited.
   "stockOverrides": {},
 
-  // Root template ids to keep out of the trader's offers.
+  // Root template ids to keep out of every trader's offers.
   "excludedTemplates": []
 }

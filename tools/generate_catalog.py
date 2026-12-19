@@ -23,9 +23,10 @@ DEFAULT_DATA_DIR = Path(r"E:\Escape From Takov\SPT_Runtime\SPT_Data\database")
 DEFAULT_OUT_DIR = REPO_ROOT / "Server" / "Data"
 
 # Fixed IDs. They were generated once and must stay stable so existing saves
-# keep recognising the custom item and the trader after upgrades.
+# keep recognising the custom item and the traders after upgrades.
 CUSTOM_SICC_TPL = "b6f0079070ece11c171acff9"
-TRADER_ID = "50a657066b26143f24f86f09"
+# The All-Keys SICC is sold by Rossi.
+SICC_TRADER_ID = "bae2ba4b12f0eb254c80af7e"
 ORIGINAL_SICC_TPL = "5d235bb686f77443f4331278"
 RANDOM_LOOT_CONTAINER_NODE_TPL = "62f109593b54472778797866"
 
@@ -230,8 +231,8 @@ def main() -> int:
 
     if CUSTOM_SICC_TPL in items:
         raise SystemExit(f"custom SICC id collides with an existing item: {CUSTOM_SICC_TPL}")
-    if TRADER_ID in items:
-        raise SystemExit(f"trader id collides with an existing template: {TRADER_ID}")
+if SICC_TRADER_ID in items:
+    raise SystemExit(f"SICC trader id collides with an existing template: {SICC_TRADER_ID}")
 
     item_templates = {
         tpl: template for tpl, template in items.items() if template.get("_type") == "Item"
@@ -389,7 +390,7 @@ def main() -> int:
             "templateId": CUSTOM_SICC_TPL,
             "originalTemplateId": ORIGINAL_SICC_TPL,
             "parentTemplateId": RANDOM_LOOT_CONTAINER_NODE_TPL,
-            "traderId": TRADER_ID,
+    "traderId": SICC_TRADER_ID,
             "basePrice": sicc_price,
             "keyCount": len(keys),
             "keys": keys,
