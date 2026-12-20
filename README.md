@@ -36,7 +36,8 @@
 - `enable_mode_items=true`（实时扫描）：服务端启动时读取**当时已经加载**的实时模板表、默认武器/装备预设与价格表重建目录，因此可以收录其它模组在本模组扫描前注册的物品。全钥匙 SICC 的 241 把钥匙仍是固定基准集合。
 - 枪械、护甲/头盔使用默认 **整枪/整套预设**，子配件、插板、弹匣内弹药随根物品一并发货；未进默认装备预设的护甲按槽位补上内置锁定插板，弹药包补上整组默认弹药。同时每个符合条件的分项模板也都可以单独购买。
 - 不按 `QuestItem`、`IsUnbuyable`、`IsUnsaleable`、`DiscardingBlock`、`CanSellOnRagfair=false` 等标记过滤商品。
-- 四位商人在注册成功后会把 ID 写入 `RagfairConfig.Traders`。SPT 的 `RagfairServer` 会在启动（`RagfairCallbacks.OnLoad`，晚于本模组的加载时点）和每次补货时从交易商报价生成跳蚤报价；因此 `enable_mode_items=true` 收录的模组物品同样可在跳蚤市场按物品搜索到。
+- 四位商人在注册成功后会确保其 ID 存在于 `RagfairConfig.Traders`：表里没有才写入；已有相同 ID 时保留原值并写一条 warning，不覆盖其他模组的配置。SPT 的 `RagfairServer` 会在启动（`RagfairCallbacks.OnLoad`，晚于本模组的加载时点）和每次补货时从交易商报价生成跳蚤报价；因此 `enable_mode_items=true` 收录的模组物品同样可在跳蚤市场按物品搜索到。成功日志会列出四个卖家 ID（`rossi=…, furina=…, kei=…, ceobo=…`）。
+- **跳蚤市场前置条件**：上述跳蚤报价能否出现还取决于 SPT 的 `ragfair.json`。本模组不修改该文件；本机 SPT 4.1.6 默认 `dynamic.blacklist.traderItems=false`，此时交易商报价不会按物品的 `CanSellOnRagfair` 标志再次过滤。若把它设为 `true`，SPT 的 `RagfairOfferGenerator.GenerateFleaOffersForTrader` 会跳过 `CanSellOnRagfair != true` 的交易商报价（本模组的跳蚤禁售品和全钥匙 SICC 就属于这类）；这不会影响商人的普通报价列表。排查跳蚤缺货前请先确认这个开关。
 - 两种模式都排除 `_type=Node` 模板与 prefab 路径为空的 Item，也排除本模组自己的全钥匙 SICC（它单独生成，并固定归洛茜）。
 
 ## 全钥匙 SICC
@@ -244,18 +245,21 @@ dotnet build .\FurinaTrader.Client.csproj -c Release
 - 客户端 IL 核对：`TradingGridView.ApplyFilter` 在调用 `ItemSorter.Sort(IEnumerable<Item>)` 后紧接 `stloc.0`；Transpiler 在调用后插入的 `PinSiccFirst(List<Item>)` 调用保持栈平衡。旧的 `TraderDealScreen.PrepareTraderGrid` Postfix 即使改变了该方法的返回值，也会被 `ApplyFilter` 里的二次 `ItemSorter.Sort` 覆盖，因此已改为在 `ApplyFilter` 内固定。
 - **回购覆盖（本轮新增）**：对基准目录逐节点验证，加入 `CompoundItem` 与 `Flyer` 后，4469 个根报价的全部节点均命中四位商人的 `items_buy.category`（此前 4304 / 4469）；自定义全钥匙 SICC 的父链 `RandomLootContainer → SearchableItem → CompoundItem → Item` 也在类别内。四个 `traders\*.json` 的 `items_buy.category` 均为 38 个且无重复，`items_buy_prohibited` 为空，四级 `buy_price_coef` 均为 50。
 - **回购供给价补丁（本轮新增）**：核对 `TraderController.GetItemPrices` 把共享的 `GetAllStaticPrices()` 字典直接赋给响应的 `Prices`，所以后置补丁只在复制出的字典里补值，不修改共享缓存或 `CurrencyCourses`；只对四个自定义商人 ID 生效，只填缺失或 ≤ 0 的条目，且不使用 `priceOverrides` / `priceMultiplier`。基准数据有 359 个目录节点的 handbook 价缺失/为 0，补丁候选集合覆盖目录全部节点和自定义 SICC。
-- **跳蚤市场卖家注册（本轮新增）**：核对 SPT 4.1.6 的 `RagfairHelper.GetDisplayableAssorts`、`RagfairServer.RefreshTraderOffers` 与 `RagfairOfferGenerator.GenerateFleaOffersForTrader`，跳蚤市场只处理 `RagfairConfig.Traders` 中登记的商人。本模组加载时机为 `OnLoadOrder.TraderRegistration + 99999`（399999），早于 `RagfairCallbacks` 的 `TypePriority = 900000`（`OnLoadAsync → ragfairServer.Load()`）；因此在四位商人注册完成后写入其 ID 即可让 SPT 在启动和补货时生成交易商跳蚤报价。未修改 `ragfair.json`，也未实机验证。
+- **跳蚤市场卖家注册（本轮新增）**：核对 SPT 4.1.6 的 `RagfairHelper.GetDisplayableAssorts`、`RagfairServer.RefreshTraderOffers` 与 `RagfairOfferGenerator.GenerateFleaOffersForTrader`，跳蚤市场只处理 `RagfairConfig.Traders` 中登记的商人。本模组加载时机为 `OnLoadOrder.TraderRegistration + 99999`（399999），早于 `RagfairCallbacks` 的 `TypePriority = 900000`（`OnLoadAsync → ragfairServer.Load()`）；因此在四位商人注册完成后写入其 ID 即可让 SPT 在启动和补货时生成交易商跳蚤报价。未修改 `ragfair.json`；用户侧实机确认见下。
 - 未复制游戏 DLL；默认 `bin\Release\` 仅包含自建产物与 `Data\`。
 
 ### 尚未验证（必须由你本人在游戏内确认）
 
 - 开发者没有启动游戏、启动器或 SPT 服务端做运行时测试，也没有做过游戏内购买、拆开、仓库检查。
 - 用户侧运行记录（2026-12-19 本地时间）：修复 `QuestAssort` 键大小写后，单商人版本服务端启动成功；日志显示客户端已请求该商人的头像与报价 `getTraderAssort/50a657066b26143f24f86f09`。购买、拆开、仓库检查仍未验证。
-- 用户侧运行记录（2026-12-20 凌晨，四商人构建 `51ba686`）：用户已确认四位商人出现、可正常打开，且全钥匙 SICC 位于洛茜默认报价列表首位。**本轮新增的 38 类回购覆盖与供给价回退补丁尚未在游戏内验证；实时扫描路径也还没有得到用户侧实机确认。**
+- 用户侧运行记录（2026-12-20 凌晨，四商人构建 `51ba686`）：用户已确认四位商人出现、可正常打开，且全钥匙 SICC 位于洛茜默认报价列表首位。
+- 用户侧运行记录（2026-12-20 下午，跳蚤卖家构建 `b325054`）：用户确认跳蚤市场已出现此前找不到的 BlackDivison 夜视仪等模组物品。开发者只读核对了本地 15:52 的服务端启动日志：`Catalogue mode: runtime`、四位商人注册、`Flea market: registered 4 traders as sellers via RagfairConfig.Traders`，且没有 `ragfair`/`flea` 相关 warning 或 error。**尚未逐项确认每位商人、跳蚤禁售品与全钥匙 SICC 的跳蚤报价，也未验证跳蚤购买后的发货。**
+- 38 类回购覆盖、供给价回退补丁、`enable_mode_items` 的基准/实时切换、`enabled` 总开关、`fallbackPrice` 与各类 overrides 仍需要按下方清单在游戏内逐项验证；开发者只做了离线/日志/代码路径核对。
 - `config.jsonc` 的注释/尾随逗号容错已在离线反序列化中验证；游戏运行时是否使用同一解析器仍可由实机日志确认（新日志应出现 `enable_mode_items=true` 且 `Catalogue mode: runtime`）。
 - 客户端 Harmony 补丁的其它交互（确认窗口、取消、错误后回退的提示、SICC 被消耗后的 UI 更新）尚未收到实机确认；`TradingGridView.ApplyFilter` 的首位排序已由用户在四商人构建上确认。
 - 与服务端、客户端和 `BlueheadsAIOTrader` 的完整运行时共存未验证；用户侧旧版日志显示两者在同一次启动中均加载成功，但四商人版本与购买/拆开等交互未专门测试。
 - 高负载下 4470 个根商品的商人界面加载/滚动性能未测试。
+- `RagfairConfig.Traders` 已有相同 ID 时只写 warning 并保留原值、成功日志列出四个 ID，以及 README 的跳蚤前提说明，属于 2026-12-20 的收尾改动；这些日志与文档调整尚未在游戏内重测，注册逻辑本身未改。
 
 ## 游戏内验收清单（由你本人操作）
 
@@ -270,7 +274,7 @@ dotnet build .\FurinaTrader.Client.csproj -c Release
 9. 占满仓库后再买一个 SICC 并尝试拆开：应提示空间不足，没有新增任何钥匙，SICC 仍在；腾出空间后可再次成功拆开。
 10. 修改 `Data\config.jsonc` 测试 `fallbackPrice`（例如改成 12345）、`priceOverrides`、`stockOverrides`、`excludedTemplates`；重启后确认生效、日志有统计。把 `enable_mode_items` 改为 `false` 确认日志显示 bundled 模式；把 `enabled` 改为 `false` 后确认四位商人与 SICC 都不再出现。最后恢复期望配置。
 11. 卸载测试：移走两个安装目录后重启，确认临时模板与四位商人不再存在（不会改玩家存档或基准数据）。
-12. **跳蚤市场验证（本轮新增）**：进入后按物品搜索之前找不到的 BlackDivison 夜视仪，或任意模组物品 / 原版物品；应能看到「洛茜 (Rossi)」「芙宁娜 (Furina)」「凯伊 (Kei)」「刻俄柏 (Ceobo)」中对应卖家的交易商报价，全部商人类目（含跳蚤禁售品与全钥匙 SICC）都应生成交易商跳蚤报价。服务端日志应出现 `Flea market: registered 4 traders as sellers via RagfairConfig.Traders`。试着购买一笔报价确认能正常发货。若没有出现，先检查日志里是否有 `ragfair-no_trader_assorts_cant_generate_flea_offers` 或含 `flea` 的 warning。
+12. **跳蚤市场验证（本轮新增）**：先确认 SPT 的 `ragfair.json` 中 `dynamic.blacklist.traderItems` 为 `false`（本模组依赖此值；若为 `true`，SPT 会按 `CanSellOnRagfair` 暂不生成部分交易商报价）。进入藏身处后按物品搜索此前找不到的 BlackDivison 夜视仪或其他模组 / 原版物品，应看到对应卖家的交易商报价；可再抽查各商人的商品，以及在 `dynamic.blacklist.traderItems=false` 的前提下跳蚤禁售品与全钥匙 SICC 的报价。服务端日志应出现 `Flea market: seller IDs active in RagfairConfig.Traders:`，并在同一行列出 `rossi=…`、`furina=…`、`kei=…`、`ceobo=…`。试着购买一笔报价确认能正常发货；若某种商品未出现，先检查该开关以及日志里是否有 `ragfair-no_trader_assorts_cant_generate_flea_offers` 或含 `flea` 的 warning。
 
 ## 特别鸣谢
 

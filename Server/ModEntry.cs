@@ -296,11 +296,21 @@ public sealed class ModEntry : IOnLoad
         // toggle in SPT's reader; the key's presence marks the trader as a seller.
         foreach (var definition in TraderDefinitions.All)
         {
-            _ragfairConfig.Traders[definition.Id] = true;
+            if (_ragfairConfig.Traders.TryAdd(definition.Id, true))
+            {
+                continue;
+            }
+
+            _logger.Warning(
+                $"[Furina-Trader] RagfairConfig.Traders already contains trader id {definition.Id} ({definition.Key}); keeping the existing entry unchanged.",
+                null);
         }
 
+        var fleaSellerIds = string.Join(
+            ", ",
+            TraderDefinitions.All.Select(definition => $"{definition.Key}={definition.Id}"));
         _logger.Info(
-            $"[Furina-Trader] Flea market: registered {TraderDefinitions.All.Count} traders as sellers via RagfairConfig.Traders; SPT will generate flea offers from their assortments.",
+            $"[Furina-Trader] Flea market: seller IDs active in RagfairConfig.Traders: {fleaSellerIds}; SPT will generate flea offers from their assortments.",
             null);
 
         _logger.Info(
