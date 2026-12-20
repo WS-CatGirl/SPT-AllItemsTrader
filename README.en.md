@@ -1,10 +1,23 @@
-# Furina-Trader (four traders and the All-Keys SICC)
+# SPT-Otherworld-Homecoming
 
-> A dual-side SPT 4.1.6 mod: four category traders, plus an "All-Keys SICC" sold only by Rossi that releases all 241 keys at once.
+> A dual-side SPT 4.1.6 mod. The repository has been renamed from `SPT-AllItemsTrader` to `SPT-Otherworld-Homecoming`; the current runnable baseline is still **Furina-Trader**, with four traders and the All-Keys SICC.
+>
+> **Development notice**: the next stage plans to replace/rework the existing trader Kei as Chen Qianyu, and to add quests and trader unlocking for the new setting. None of this is implemented yet; the in-game name is still 凯伊 (Kei). See “Development status (work in progress)” below.
 
-[中文 README](README.md) · [MIT License](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md) · Author: WS-CatGirl (路边一只萝莉控芙芙)
+[中文 README](README.md) · [GitHub repository](https://github.com/WS-CatGirl/SPT-Otherworld-Homecoming) · [MIT License](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md) · Author: WS-CatGirl (路边一只萝莉控芙芙)
 
 > Attribution note: 白丝小猫娘 and WS-CatGirl (路边一只萝莉控芙芙) are the same author; only the display name was updated.
+
+## Development status (work in progress)
+
+> **The new direction described below is not on `main` yet, and no runnable build ships it.** Worldbuilding, quests and trader unlocking are still in preparation and are unfinished. This section describes plans only, not delivered behaviour.
+
+- **Scope of the rename**: so far only the repository name and documentation have changed; the runtime mod name, installation directories, GUIDs, assembly names/namespaces and trader IDs still use `Furina-Trader` identifiers, so the installation paths below remain valid. The local working directory in the source example has been updated to the new repository name.
+- **Worldbuilding and character replacement**: the planned premise follows four characters who arrive in Tarkov and each seek a way home. The existing trader Kei is planned to be replaced/reworked as Chen Qianyu, with the in-game name, description and character background to be adapted to the new setting. Until that work is implemented, the in-game name remains 凯伊 (Kei), and technical identifiers such as the trader ID and data key (`kei`) will remain unchanged for now. The planned unlock order is Furina → Chen Qianyu → Rossi → Ceobo. Whether the other traders' names, backgrounds and avatars will change is still subject to later confirmation; no in-game names or descriptions have been changed yet.
+- **Quests and unlocking**: the plan is to add Chinese and English quest text, including a mainline and personal commissions, and to start all four traders locked in a new save and unlock them progressively through the mainline. Objectives, rewards, trigger details and numbers are not final and are not implemented.
+- **Saves and existing features**: the planned story and unlock feature is for new saves only; old saves will not be migrated or supported. Until that feature ships, the baseline still starts with all four traders unlocked and no quests. Existing all-items catalogue, All-Keys SICC, buyback and flea-market behaviour remain as documented.
+
+The rest of this README documents the currently implemented baseline; see [Verification and acceptance](docs/en/verification.md) for test records.
 
 ## The four traders
 
@@ -115,7 +128,7 @@ Build output is in `bin\Release\`. Back up any existing mod directory with the s
 Requires .NET SDK 11.0.100-preview.7 (or a compatible SDK for `net10.0` / `netstandard2.1`) and the game runtime DLLs described above. References to local DLLs use `Private=false`; game DLLs are never copied to the output directory.
 
 ```powershell
-cd 'I:\Git Repository\SPT-AllItemsTrader'
+cd 'I:\Git Repository\SPT-Otherworld-Homecoming'
 dotnet build .\FurinaTrader.Server.csproj -c Release
 dotnet build .\FurinaTrader.Client.csproj -c Release
 dotnet run --project .\tests\FurinaTrader.Tests\FurinaTrader.Tests.csproj -c Release

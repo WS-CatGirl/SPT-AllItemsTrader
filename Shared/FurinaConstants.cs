@@ -11,7 +11,7 @@ public static class FurinaConstants
     public const string ModName = "Furina-Trader";
     public const string ModVersion = "1.0.0";
     public const string ModAuthor = "WS-CatGirl（路边一只萝莉控芙芙）<whitesocks_crs@outlook.com>";
-    public const string ModUrl = "https://github.com/WS-CatGirl/SPT-AllItemsTrader";
+    public const string ModUrl = "https://github.com/WS-CatGirl/SPT-Otherworld-Homecoming";
     public const string License = "MIT";
 
     public const string SiccTemplateId = "b6f0079070ece11c171acff9";

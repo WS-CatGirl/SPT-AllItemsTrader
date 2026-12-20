@@ -1,10 +1,23 @@
-# Furina-Trader（四位商人与全钥匙 SICC）
+# SPT-Otherworld-Homecoming
 
-> SPT 4.1.6 双端模组：四位按类别分工的商人，以及只在洛茜处出售、可以拆出全部 241 把钥匙的「全钥匙 SICC」。
+> SPT 4.1.6 双端模组。仓库已由 `SPT-AllItemsTrader` 更名为 `SPT-Otherworld-Homecoming`；当前可运行的基线仍是 **Furina-Trader** 的「四位商人与全钥匙 SICC」。
+>
+> **开发中公告**：下一阶段计划将现有商人凯伊 (Kei) 替换/改写为陈千语 (Chen Qianyu)，并加入新的世界观任务与商人解锁流程。这些内容尚未实现，当前游戏内仍显示凯伊 (Kei)；详见下方「开发状态（未完工）」。
 
-[English README](README.en.md) · [MIT License](LICENSE) · [第三方声明](THIRD_PARTY_NOTICES.md) · 作者：WS-CatGirl（路边一只萝莉控芙芙）
+[English README](README.en.md) · [GitHub 仓库](https://github.com/WS-CatGirl/SPT-Otherworld-Homecoming) · [MIT License](LICENSE) · [第三方声明](THIRD_PARTY_NOTICES.md) · 作者：WS-CatGirl（路边一只萝莉控芙芙）
 
 > 署名说明：白丝小猫娘与 WS-CatGirl（路边一只萝莉控芙芙）为同一作者，仅更新了显示名。
+
+## 开发状态（未完工）
+
+> **以下新方向尚未合入当前 `main`，也没有对应的可运行构建。** 世界观背景、任务与商人解锁仍在开发准备阶段，尚未完工；本节只说明计划，不代表已经交付的功能。
+
+- **更名范围**：目前更新的是仓库名称与文档；模组运行名、安装目录、GUID、程序集/命名空间和商人 ID 仍沿用 `Furina-Trader` 系列标识，下方安装路径因此继续有效。源码示例中的本地工作目录已更新为新仓库名。
+- **世界观背景与角色替换**：计划围绕四位角色来到塔科夫、各自寻找归乡之路展开。现有商人凯伊 (Kei) 计划被替换/改写为陈千语 (Chen Qianyu)，游戏内名称、简介与角色设定都将随新世界观调整；在正式实施前，游戏内仍显示凯伊 (Kei)，商人 ID、数据键（如 `kei`）等技术标识暂不改。计划解锁顺序为芙宁娜 → 陈千语 → 洛茜 → 刻俄柏。其他商人的名称、背景与头像是否调整仍待后续确认；目前所有角色的游戏内名称与简介均尚未修改。
+- **任务与解锁**：计划加入中英文任务文本，包括主线与个人委托，并让四位商人在新档开局时处于锁定状态，随主线推进逐步解锁。任务目标、奖励、触发细节与数值尚未定稿，也尚未实现。
+- **存档与现有功能**：剧情与解锁功能计划仅面向新存档，不迁移也不保证旧存档兼容；在该功能实际交付前，当前基线仍保持四位商人初始解锁、没有任务。现有的全物品目录、全钥匙 SICC、回购与跳蚤市场行为不变。
+
+以下为当前已实现的基线功能说明，验证记录见 [验证与验收](docs/verification.md)。
 
 ## 四位商人
 
@@ -117,7 +130,7 @@
 需要 .NET SDK 11.0.100-preview.7（或能够构建 `net10.0` / `netstandard2.1` 的兼容 SDK），并保证本机有上文的游戏运行时 DLL。工程引用本机 DLL 时都设置 `Private=false`，不会复制游戏 DLL 到输出目录。
 
 ```powershell
-cd 'I:\Git Repository\SPT-AllItemsTrader'
+cd 'I:\Git Repository\SPT-Otherworld-Homecoming'
 dotnet build .\FurinaTrader.Server.csproj -c Release
 dotnet build .\FurinaTrader.Client.csproj -c Release
 dotnet run --project .\tests\FurinaTrader.Tests\FurinaTrader.Tests.csproj -c Release
