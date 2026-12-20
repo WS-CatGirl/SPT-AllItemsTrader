@@ -4,6 +4,8 @@
 
 [中文 README](README.md) · [MIT License](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md) · Author: WS-CatGirl (路边一只萝莉控芙芙)
 
+> Attribution note: 白丝小猫娘 and WS-CatGirl (路边一只萝莉控芙芙) are the same author; only the display name was updated.
+
 ## The four traders
 
 All four traders share the Furina-Trader mod name but are independent traders; every offer belongs to exactly one of them. The baseline catalogue contains **4470 root offers / 6341 item records** in total.

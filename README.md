@@ -4,6 +4,8 @@
 
 [English README](README.en.md) · [MIT License](LICENSE) · [第三方声明](THIRD_PARTY_NOTICES.md) · 作者：WS-CatGirl（路边一只萝莉控芙芙）
 
+> 署名说明：白丝小猫娘与 WS-CatGirl（路边一只萝莉控芙芙）为同一作者，仅更新了显示名。
+
 ## 四位商人
 
 四位商人共用「芙宁娜 (Furina)」系列的模组名，但各自是独立商人；所有商品只归属其中一位。基准目录下共 **4470 个根报价 / 6341 条物品记录**。
