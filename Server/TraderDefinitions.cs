@@ -7,14 +7,6 @@ using SPTarkov.Server.Core.Models.Spt.Tables;
 
 namespace FurinaTrader.Server;
 
-public enum TraderKind
-{
-    Rossi,
-    Furina,
-    Kei,
-    Ceobo,
-}
-
 public sealed record TraderDefinition(
     TraderKind Kind,
     string Key,

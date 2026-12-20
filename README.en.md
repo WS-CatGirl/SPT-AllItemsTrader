@@ -215,6 +215,7 @@ Requires .NET SDK 11.0.100-preview.7 (or a compatible SDK for `net10.0` / `netst
 cd 'I:\Git Repository\SPT-AllItemsTrader'
 dotnet build .\FurinaTrader.Server.csproj -c Release
 dotnet build .\FurinaTrader.Client.csproj -c Release
+dotnet run --project .\tests\FurinaTrader.Tests\FurinaTrader.Tests.csproj -c Release
 ```
 
 - Server default `SptDir=E:\Escape From Takov\SPT_Runtime`; client default `GameDir=E:\Escape From Takov`. Override with `-p:SptDir=...` / `-p:GameDir=...`.

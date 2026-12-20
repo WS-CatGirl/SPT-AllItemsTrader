@@ -217,6 +217,7 @@
 cd 'I:\Git Repository\SPT-AllItemsTrader'
 dotnet build .\FurinaTrader.Server.csproj -c Release
 dotnet build .\FurinaTrader.Client.csproj -c Release
+dotnet run --project .\tests\FurinaTrader.Tests\FurinaTrader.Tests.csproj -c Release
 ```
 
 - 服务端默认 `SptDir=E:\Escape From Takov\SPT_Runtime`；客户端默认 `GameDir=E:\Escape From Takov`。可用 `-p:SptDir=...` / `-p:GameDir=...` 覆盖。

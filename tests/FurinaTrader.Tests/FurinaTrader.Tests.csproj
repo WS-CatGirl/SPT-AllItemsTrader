@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <EnableDefaultNoneItems>false</EnableDefaultNoneItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="../../Shared/FurinaConstants.cs" Link="Shared/FurinaConstants.cs" />
+    <Compile Include="../../Server/CatalogModels.cs" Link="Server/CatalogModels.cs" />
+    <Compile Include="../../Server/RuntimeConfig.cs" Link="Server/RuntimeConfig.cs" />
+    <Compile Include="../../Server/PricingRules.cs" Link="Server/PricingRules.cs" />
+    <Compile Include="../../Server/TraderRouting.cs" Link="Server/TraderRouting.cs" />
+    <Compile Include="../../Server/SiccRules.cs" Link="Server/SiccRules.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="../../Server/Data/catalog.json" Link="Data/catalog.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../Server/Data/sicc-keys.json" Link="Data/sicc-keys.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../Server/Data/config.jsonc" Link="Data/config.jsonc" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

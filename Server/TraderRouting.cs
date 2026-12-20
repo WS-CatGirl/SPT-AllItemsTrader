@@ -3,6 +3,14 @@ using FurinaTrader.Shared;
 
 namespace FurinaTrader.Server;
 
+public enum TraderKind
+{
+    Rossi,
+    Furina,
+    Kei,
+    Ceobo,
+}
+
 /// <summary>
 /// Minimal view of template ancestry needed for trader routing. Implemented by
 /// the SPT TemplateTable adapter in the server and by fakes in tests.
