@@ -35,12 +35,6 @@ public sealed record TraderDefinition(
 /// </summary>
 public static class TraderDefinitions
 {
-    private const string KeyBase = "543be5e94bdc2df1348b4568";
-    private const string WeaponBase = "5422acb9af1c889c16000029";
-    private const string ModBase = "5448fe124bdc2da5018b4567";
-    private const string AmmoBase = "5485a8684bdc2da71d8b4567";
-    private const string AmmoBoxBase = "543be5cb4bdc2deb348b4568";
-
     public static readonly TraderDefinition Rossi = new(
         TraderKind.Rossi,
         "rossi",
@@ -93,57 +87,44 @@ public static class TraderDefinitions
     ///   Weapon / WeaponMod      -> Furina
     ///   everything else         -> Ceobo
     /// </summary>
-    public static TraderKind Classify(TemplateTable templates, string templateId)
+    public static TraderKind Classify(TemplateTable templates, string templateId) =>
+        TraderRouting.Classify(new SptTemplateAncestry(templates), templateId);
+
+    private sealed class SptTemplateAncestry : ITemplateAncestry
     {
-        if (string.Equals(templateId, FurinaConstants.SiccTemplateId, StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(templateId, FurinaConstants.OriginalSiccTemplateId, StringComparison.OrdinalIgnoreCase))
+        private readonly TemplateTable _templates;
+
+        public SptTemplateAncestry(TemplateTable templates)
         {
-            return TraderKind.Rossi;
+            _templates = templates;
         }
 
-        if (IsA(templates, templateId, KeyBase))
+        public bool IsDescendantOf(string templateId, string baseTemplateId)
         {
-            return TraderKind.Rossi;
-        }
-
-        if (IsA(templates, templateId, AmmoBase) || IsA(templates, templateId, AmmoBoxBase))
-        {
-            return TraderKind.Kei;
-        }
-
-        if (IsA(templates, templateId, WeaponBase) || IsA(templates, templateId, ModBase))
-        {
-            return TraderKind.Furina;
-        }
-
-        return TraderKind.Ceobo;
-    }
-
-    private static bool IsA(TemplateTable templates, string templateId, string baseTemplateId)
-    {
-        var current = templateId;
-        for (var depth = 0; depth < 64; depth++)
-        {
-            if (string.Equals(current, baseTemplateId, StringComparison.OrdinalIgnoreCase))
+            var current = templateId;
+            for (var depth = 0; depth < 64; depth++)
             {
-                return true;
+                if (string.Equals(current, baseTemplateId, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+
+                if (!_templates.Items.TryGetValue(new MongoId(current), out var item) || item is null)
+                {
+                    return false;
+                }
+
+                var parent = item.Parent.ToString();
+                if (string.IsNullOrEmpty(parent) ||
+                    string.Equals(parent, current, StringComparison.OrdinalIgnoreCase))
+                {
+                    return false;
+                }
+
+                current = parent;
             }
 
-            if (!templates.Items.TryGetValue(new MongoId(current), out var item) || item is null)
-            {
-                return false;
-            }
-
-            var parent = item.Parent.ToString();
-            if (string.IsNullOrEmpty(parent) ||
-                string.Equals(parent, current, StringComparison.OrdinalIgnoreCase))
-            {
-                return false;
-            }
-
-            current = parent;
+            return false;
         }
-
-        return false;
     }
 }

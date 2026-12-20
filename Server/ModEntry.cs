@@ -152,29 +152,38 @@ public sealed class ModEntry : IOnLoad
             return;
         }
 
-        if (!CreateCustomSicc())
-        {
-            return;
-        }
-
         RegisterLocaleTexts();
 
-        // From this point on every custom-SICC unpack request is ours. Keep
-        // this list immutable so a request handler never reads a half-built one.
-        _keys = sicc.Keys.ToList();
-        _siccReady = true;
-        try
+        // Install patches independently. If the SICC unpack target is missing or
+        // incompatible, skip only the custom SICC; the four traders still load.
+        var unpackPatch = ServerPatchManager.InstallUnpackPatch(this, _logger);
+        var siccEnabled = unpackPatch.Enabled;
+        if (siccEnabled)
         {
-            OpenRandomLootContainerPatch.Install(this);
-        }
-        catch (Exception ex)
-        {
-            _siccReady = false;
-            _logger.Error("[Furina-Trader] Failed to install the client unpack route; trader not registered: " + ex, ex);
-            return;
+            if (!CreateCustomSicc())
+            {
+                _logger.Warning(
+                    "[Furina-Trader] Custom SICC could not be created; SICC will be skipped, traders remain enabled.",
+                    null);
+                siccEnabled = false;
+            }
+            else
+            {
+                // Keep this list immutable so a request handler never reads a half-built one.
+                _keys = sicc.Keys.ToList();
+                _siccReady = true;
+            }
         }
 
-        if (!BuildAssorts(catalog!, sicc, out var buckets))
+        if (!siccEnabled)
+        {
+            _siccReady = false;
+            _logger.Warning(
+                "[Furina-Trader] Custom SICC is disabled for this run; normal traders remain available.",
+                null);
+        }
+
+        if (!BuildAssorts(catalog!, sicc, siccEnabled, out var buckets))
         {
             return;
         }
@@ -203,29 +212,24 @@ public sealed class ModEntry : IOnLoad
         }
 
         var sellSupplyTemplates = CollectSellSupplyTemplates(catalog!);
-        try
-        {
-            SellPriceSupplyPatch.Install(
-                TraderDefinitions.All.Select(d => d.Id),
-                sellSupplyTemplates,
-                _config.FallbackPrice);
-        }
-        catch (Exception ex)
-        {
-            _siccReady = false;
-            _logger.Error(
-                "[Furina-Trader] Failed to install the sell-price fallback patch; traders not registered: " + ex,
-                ex);
-            return;
-        }
+        var sellPatch = ServerPatchManager.InstallSellPricePatch(
+            TraderDefinitions.All.Select(d => d.Id),
+            sellSupplyTemplates,
+            _config.FallbackPrice,
+            _logger);
 
-        _logger.Info(
-            $"[Furina-Trader] Sell-price fallback patch installed: traders={TraderDefinitions.All.Count}, " +
-            $"candidateTemplates={sellSupplyTemplates.Count}, " +
-            $"fallbackPrice={_config.FallbackPrice.ToString(CultureInfo.InvariantCulture)} " +
-            "(fills missing/non-positive static prices in a per-response copy for our traders only; " +
-            "handbook and shared cache untouched; priceOverrides and priceMultiplier not used).",
-            null);
+        _logger.Info($"[Furina-Trader] Patch status: {unpackPatch}; {sellPatch}.", null);
+
+        if (sellPatch.Enabled)
+        {
+            _logger.Info(
+                $"[Furina-Trader] Sell-price fallback patch installed: traders={TraderDefinitions.All.Count}, " +
+                $"candidateTemplates={sellSupplyTemplates.Count}, " +
+                $"fallbackPrice={_config.FallbackPrice.ToString(CultureInfo.InvariantCulture)} " +
+                "(fills missing/non-positive static prices in a per-response copy for our traders only; " +
+                "handbook and shared cache untouched; priceOverrides and priceMultiplier not used).",
+                null);
+        }
 
         var refresh = _traderConfig.UpdateTimeDefault > 0 ? _traderConfig.UpdateTimeDefault : ResupplySeconds;
         var totalOffers = 0;
@@ -491,18 +495,13 @@ public sealed class ModEntry : IOnLoad
             return false;
         }
 
-        if (sicc.KeyCount != 241 || sicc.Keys is null || sicc.Keys.Count != 241 ||
-            sicc.Keys.Distinct(StringComparer.OrdinalIgnoreCase).Count() != 241)
-        {
-            _logger.Error("[Furina-Trader] sicc-keys.json must contain exactly 241 distinct key template ids.", null);
-            return false;
-        }
-
-        var missingKeys = sicc.Keys.Where(k => !_templateTable.Items.ContainsKey(new MongoId(k))).ToList();
-        if (missingKeys.Count > 0)
+        if (sicc.KeyCount != SiccRules.ExpectedKeyCount || sicc.Keys is null ||
+            !SiccRules.ValidateKeys(
+                sicc.Keys,
+                k => _templateTable.Items.ContainsKey(new MongoId(k))))
         {
             _logger.Error(
-                $"[Furina-Trader] {missingKeys.Count} key template(s) are missing from this SPT installation (first: {missingKeys[0]}); SICC not created.",
+                "[Furina-Trader] sicc-keys.json must contain exactly 241 distinct known key template ids.",
                 null);
             return false;
         }
@@ -682,6 +681,7 @@ public sealed class ModEntry : IOnLoad
     private bool BuildAssorts(
         CatalogDocument catalog,
         SiccDefinition sicc,
+        bool includeSicc,
         out Dictionary<TraderKind, OfferBucket> buckets)
     {
         var bucketMap = TraderDefinitions.All.ToDictionary(d => d.Kind, _ => new OfferBucket());
@@ -695,7 +695,7 @@ public sealed class ModEntry : IOnLoad
         // front of the final trading grid as well). The original SICC remains
         // a normal catalogue entry on the same trader and stays independently
         // excludable.
-        if (!config.ExcludedTemplates.Contains(FurinaConstants.SiccTemplateId))
+        if (includeSicc && !config.ExcludedTemplates.Contains(FurinaConstants.SiccTemplateId))
         {
             double basePrice;
             if (!config.PriceOverrides.TryGetValue(FurinaConstants.SiccTemplateId, out basePrice) &&
@@ -838,75 +838,18 @@ public sealed class ModEntry : IOnLoad
     private bool TryResolveListingBasePrice(
         CatalogListing listing,
         RuntimeConfig config,
-        out double baseSum)
-    {
-        baseSum = 0d;
+        out double baseSum) =>
+        PricingRules.TryResolveBasePrice(
+            listing,
+            config,
+            tpl => _templateTable.Items.ContainsKey(new MongoId(tpl)),
+            out baseSum);
 
-        for (var i = 0; i < listing.Nodes.Count; i++)
-        {
-            var node = listing.Nodes[i];
-            if (node is null || string.IsNullOrWhiteSpace(node.Tpl))
-            {
-                return false;
-            }
+    private static double GetBasePrice(CatalogNode node, RuntimeConfig config) =>
+        PricingRules.EffectivePrice(node, config);
 
-            if (i == 0)
-            {
-                if (!string.Equals(node.Tpl, listing.Tpl, StringComparison.OrdinalIgnoreCase))
-                {
-                    return false;
-                }
-            }
-            else if (node.Parent < 0 || node.Parent >= i)
-            {
-                return false;
-            }
-
-            if (!_templateTable.Items.ContainsKey(new MongoId(node.Tpl)))
-            {
-                return false;
-            }
-
-            var basePrice = GetBasePrice(node, config);
-            baseSum += basePrice;
-        }
-
-        return listing.Nodes.Count > 0;
-    }
-
-    private static double GetBasePrice(CatalogNode node, RuntimeConfig config)
-    {
-        if (config.PriceOverrides.TryGetValue(node.Tpl, out var overridden))
-        {
-            return overridden;
-        }
-
-        if (node.BasePrice is { } basePrice && double.IsFinite(basePrice) && basePrice > 0)
-        {
-            return basePrice;
-        }
-
-        return config.FallbackPrice;
-    }
-
-    private bool TryRoundPrice(double baseSum, double multiplier, out long price)
-    {
-        price = 0;
-        var raw = baseSum * multiplier;
-        if (double.IsNaN(raw) || double.IsInfinity(raw) || raw < 0)
-        {
-            return false;
-        }
-
-        var rounded = Math.Round(raw, MidpointRounding.AwayFromZero);
-        if (rounded > long.MaxValue - 1d)
-        {
-            return false;
-        }
-
-        price = Math.Max(1L, (long)rounded);
-        return true;
-    }
+    private static bool TryRoundPrice(double baseSum, double multiplier, out long price) =>
+        PricingRules.TryRoundPrice(baseSum, multiplier, out price);
 
     private bool TryBuildListingItems(CatalogListing listing, out List<Item> built)
     {
@@ -1106,16 +1049,8 @@ public sealed class ModEntry : IOnLoad
                 pmcData,
                 output);
 
-            if (output.Warnings is { Count: > 0 })
-            {
-                var warningCount = output.Warnings.Count;
-                RollbackAddedItems(pmcData, sessionId, output, before);
-                _logger.Warning(
-                    $"[Furina-Trader] Unpack aborted after {warningCount} stash warning(s); rolled back any added keys and kept the SICC.",
-                    null);
-                return true;
-            }
-
+            var hadWarnings = output.Warnings is { Count: > 0 };
+            var warningCount = hadWarnings ? output.Warnings!.Count : 0;
             var added = pmcData.Inventory.Items.Where(i => !before.Contains(i.Id)).ToList();
             var addedTemplates = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var addedItem in added)
@@ -1123,17 +1058,24 @@ public sealed class ModEntry : IOnLoad
                 addedTemplates.Add(addedItem.Template.ToString());
             }
 
-            if (added.Count != _keys.Count ||
-                addedTemplates.Count != _keys.Count ||
-                !addedTemplates.SetEquals(_keys))
+            if (SiccRules.RequiresRollback(_keys.Count, _keys, added.Count, addedTemplates, hadWarnings))
             {
-                _logger.Error(
-                    $"[Furina-Trader] Post-add validation failed (expected 241 keys, added {added.Count}, distinct templates {addedTemplates.Count}); rolling back and keeping the SICC.",
-                    null);
                 RollbackAddedItems(pmcData, sessionId, output, before);
-                AppendError(
-                    output,
-                    FurinaConstants.ModName + ": the SICC unpack could not be verified. All added keys were rolled back and the SICC was kept.");
+                if (hadWarnings)
+                {
+                    _logger.Warning(
+                        $"[Furina-Trader] Unpack aborted after {warningCount} stash warning(s); rolled back any added keys and kept the SICC.",
+                        null);
+                }
+                else
+                {
+                    _logger.Error(
+                        $"[Furina-Trader] Post-add validation failed (expected 241 keys, added {added.Count}, distinct templates {addedTemplates.Count}); rolling back and keeping the SICC.",
+                        null);
+                    AppendError(
+                        output,
+                        FurinaConstants.ModName + ": the SICC unpack could not be verified. All added keys were rolled back and the SICC was kept.");
+                }
                 return true;
             }
 

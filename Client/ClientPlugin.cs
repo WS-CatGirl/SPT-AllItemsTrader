@@ -29,9 +29,8 @@ public sealed class ClientPlugin : BaseUnityPlugin
         try
         {
             _harmony = new Harmony(FurinaConstants.ClientPluginGuid);
-            _harmony.PatchAll(typeof(UnpackItemPatch));
-            _harmony.PatchAll(typeof(TraderOfferOrderPatch));
-            Logger.LogInfo("Furina-Trader client ready: the All-Keys SICC confirmation and first-offer hooks are installed.");
+            new ClientPatchManager(_harmony, Logger).Install();
+            Logger.LogInfo("Furina-Trader client ready: patch status logged above.");
         }
         catch (Exception ex)
         {
@@ -56,11 +55,35 @@ public sealed class ClientPlugin : BaseUnityPlugin
 /// final list whenever it is present. Other items keep their relative order,
 /// and a filtered view that does not contain the SICC is untouched.
 /// </summary>
-[HarmonyPatch(typeof(TradingGridView), nameof(TradingGridView.ApplyFilter))]
 internal static class TraderOfferOrderPatch
 {
     private static readonly MethodInfo PinFirstMethod =
         AccessTools.Method(typeof(TraderOfferOrderPatch), nameof(PinSiccFirst));
+
+    public static PatchInstallResult TryInstall(Harmony harmony, ManualLogSource log)
+    {
+        const string name = "SICC first-offer patch";
+        try
+        {
+            var target = PatchDiagnostics.RequireMethod(
+                typeof(TradingGridView),
+                nameof(TradingGridView.ApplyFilter));
+            var transpiler = typeof(TraderOfferOrderPatch).GetMethod(
+                nameof(Transpiler),
+                BindingFlags.Static | BindingFlags.NonPublic)
+                ?? throw new MissingMethodException(typeof(TraderOfferOrderPatch).FullName, nameof(Transpiler));
+            harmony.Patch(target, transpiler: new HarmonyMethod(transpiler));
+            var signature = PatchDiagnostics.Describe(target);
+            log.LogInfo($"Furina-Trader target: {signature}");
+            return new PatchInstallResult(name, true, signature, null);
+        }
+        catch (Exception ex)
+        {
+            log.LogWarning(
+                $"Furina-Trader {name} unavailable; SICC will not be pinned first. Reason: {ex.Message}");
+            return new PatchInstallResult(name, false, nameof(TradingGridView.ApplyFilter), ex.Message);
+        }
+    }
 
     [HarmonyTranspiler]
     private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
@@ -132,10 +155,34 @@ internal static class TraderOfferOrderPatch
 /// Adds a second confirmation step for the custom All-Keys SICC only. Every
 /// other item uses the untouched vanilla unpack flow.
 /// </summary>
-[HarmonyPatch(typeof(BaseItemContextInteractions), nameof(BaseItemContextInteractions.UnpackItem))]
 internal static class UnpackItemPatch
 {
     private static int _busy;
+
+    public static PatchInstallResult TryInstall(Harmony harmony, ManualLogSource log)
+    {
+        const string name = "SICC unpack confirmation patch";
+        try
+        {
+            var target = PatchDiagnostics.RequireMethod(
+                typeof(BaseItemContextInteractions),
+                nameof(BaseItemContextInteractions.UnpackItem));
+            var prefix = typeof(UnpackItemPatch).GetMethod(
+                nameof(Prefix),
+                BindingFlags.Static | BindingFlags.NonPublic)
+                ?? throw new MissingMethodException(typeof(UnpackItemPatch).FullName, nameof(Prefix));
+            harmony.Patch(target, prefix: new HarmonyMethod(prefix));
+            var signature = PatchDiagnostics.Describe(target);
+            log.LogInfo($"Furina-Trader target: {signature}");
+            return new PatchInstallResult(name, true, signature, null);
+        }
+        catch (Exception ex)
+        {
+            log.LogWarning(
+                $"Furina-Trader {name} unavailable; vanilla unpack flow will be used. Reason: {ex.Message}");
+            return new PatchInstallResult(name, false, nameof(BaseItemContextInteractions.UnpackItem), ex.Message);
+        }
+    }
 
     // ReSharper disable once InconsistentNaming
     private static bool Prefix(BaseItemContextInteractions __instance)

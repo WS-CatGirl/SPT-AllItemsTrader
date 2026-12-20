@@ -207,6 +207,7 @@
 - **无价物品如何定价？** 每个节点按 `priceOverrides`（必须为正数）→ 适用价格表（基准快照的 `basePrice`，或实时模式的实时 `Prices` → 大于 0 的实时 `Handbook` 价格）→ `fallbackPrice`（默认 30000 卢布）依次取值。因此不再有因为缺价被跳过的根商品，也没有 0 或 1 卢布的占位。基准数据默认有 359 个节点使用兜底价。`priceOverrides` 按模板 ID 替换该节点的有效基准价；价格仍按 `(各节点有效基准价之和) × priceMultiplier` 四舍五入到整数卢布，最低 1 卢布。非法覆盖项会逐条写 warning 并忽略；若覆盖的是根模板，只替换该根节点在树中的单价。
 - **跳蚤禁售品如何处理？** `CanSellOnRagfair=false` 不是本模组的过滤或调价条件；这类物品只要属于 `_type=Item`、prefab 路径非空，就和普通物品一样上架并由四位商人按父链分流，价格遵循同一套公式，没有针对跳蚤禁售的加价、减价或单独分类。四位商人的 ID 已写入 `RagfairConfig.Traders`，SPT 会将它们作为卖家族并生成交易商跳蚤报价（本机 SPT 配置 `dynamic.blacklist.traderItems=false`，所以交易商报价不会按 `CanSellOnRagfair` 再过滤；本模组不修改 `ragfair.json`）。`_type=Node` 的 120 条模板和 84 个 `_props.Prefab.path` 为空的 Item 不进入目录（与是否有价、是否跳蚤禁售无关），无法通过覆盖项重新上架。原版 SICC 归洛茜。全钥匙 SICC 是手工条目，不走全物品目录或跳蚤筛选：它复用原版外观并设置为一次性容器；基准模式下价格为原版 SICC 的基准价 `1,759,720` 卢布，实时模式下取原版 SICC 的实时正价（无则 `fallbackPrice`）；`priceOverrides` 先查自定义 ID，再查原版 SICC ID，随后乘 `priceMultiplier` 并四舍五入、最低 1 卢布。它不因跳蚤禁售标志被过滤，并会随洛茜的 assort 作为跳蚤交易商报价上架。
 - **四位商人的报价会重复吗？** 每个目录根只归一位商人；自定义 SICC 只在洛茜处出现。原版 SICC 也归洛茜，并按其普通目录规则参与 `excludedTemplates` 与价格覆盖。四位商人的 `nextResupply` 与 SPT `UpdateTime` 由启动时的 `UpdateTimeDefault` 决定（默认 3600 秒），详见「刷新计时与兼容性」。
+- **Harmony 补丁不兼容时会怎样？** 客户端与服务端都会记录目标方法的完整签名；若某个目标缺失或签名变化，只降级依赖它的功能（SICC 置顶、二次确认、SICC 拆包或回购兜底价），四位商人与普通报价仍会加载。启动日志中的 `Patch status:` 可用于核对各补丁状态。
 
 ## 从源码构建
 
@@ -226,7 +227,7 @@ dotnet build .\FurinaTrader.Client.csproj -c Release
   python .\tools\generate_catalog.py
   ```
 
-  脚本用标准库读取上述本机文件并覆盖 `Server\Data\catalog.json` 与 `Server\Data\sicc-keys.json`。当前模板 ID、四位商人 ID 是固定在 `Shared\FurinaConstants.cs`、`Server\TraderDefinitions.cs` 与 `sicc-keys.json` 的稳定标识；若基准数据改变导致 241 把钥匙数量变化，需要同步评估代码中的校验常量。脚本不会生成 `config.jsonc` 或 `traders/*.json`，也不改变实时扫描模式的逻辑。
+  脚本用标准库读取上述本机文件并覆盖 `Server\Data\catalog.json` 与 `Server\Data\sicc-keys.json`。当前模板 ID、四位商人 ID 是固定在 `Shared\FurinaConstants.cs`、`Server\TraderDefinitions.cs` 与 `sicc-keys.json` 的稳定标识；若基准数据改变导致 241 把钥匙数量变化，需要同步评估代码中的校验常量。脚本不会生成 `config.jsonc` 或 `traders/*.json`，也不改变实时扫描模式的逻辑。重新生成后可用 `python .\tools\check_catalog.py` 做只读校验：它会在临时目录重新生成并与提交版本做 JSON 语义比较，不覆盖 `Server\Data`。
 
 ## 已验证与未验证
 
