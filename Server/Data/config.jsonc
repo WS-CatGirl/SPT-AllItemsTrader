@@ -9,21 +9,27 @@
   //       SICC still grants the fixed baseline set of 241 keys.
   "enable_mode_items": false,
 
-  // Base roubles price used for any item node that has no priceOverride,
-  // no price-book entry and no positive handbook price. Applied before the
-  // multiplier, just like every other base price.
+  // Purchase price: base roubles for a node with no priceOverride and no
+  // positive price-book/handbook price, applied before priceMultiplier.
+  // Sell price: when a catalogue node (or the custom SICC) has no positive
+  // handbook price in SPT's static price cache, this value fills that gap in
+  // the sell-price response for our traders only. priceOverrides and
+  // priceMultiplier never affect sell prices.
   "fallbackPrice": 30000,
 
-  // Multiplies the summed base price of a root item and all of its children.
+  // Multiplies the summed purchase base price of a root item and all of its
+  // children. Does not affect what traders pay when buying from the player.
   "priceMultiplier": 1.0,
 
-  // Base prices in roubles before priceMultiplier (template id -> price).
+  // Purchase base prices in roubles before priceMultiplier (template id ->
+  // price). Not used for sell prices.
   "priceOverrides": {},
 
   // Finite root stock (template id -> positive integer). Without an entry a
   // root item is unlimited.
   "stockOverrides": {},
 
-  // Root template ids to keep out of every trader's offers.
+  // Root template ids to keep out of every trader's offers. Does not block
+  // buying those templates back from the traders.
   "excludedTemplates": []
 }

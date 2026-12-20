@@ -16,7 +16,7 @@ All four traders share the Furina-Trader mod name but are independent traders; e
 | 刻俄柏 (Ceobo) | `964f0c4187f5d341b97fe368` | every other available root (armour/helmets, containers, medical, food, misc, grenades, etc.) | 1645 | 2257 |
 | **Total** | | | **4470** | **6341** |
 
-- All four live in the Hideout, trade in roubles, and satisfy every requirement of all four loyalty levels from the start. They have no quests, dialogue or voice content. Stock is unlimited by default, the refresh cadence is SPT's default 3600 s, and none of them is listed on the flea market.
+- All four live in the Hideout, trade in roubles, and satisfy every requirement of all four loyalty levels from the start. They have no quests, dialogue or voice content. Stock is unlimited by default. Each trader receives its own `UpdateTime` entry whose interval comes from the global `TraderConfig.UpdateTimeDefault` read at startup (benchmark 3600 s; falls back to 3600 s if missing or non-positive). None of them is listed on the flea market. See "Refresh timer and compatibility" below.
 - Display names are always "中文名 (English)" in game and in the docs; descriptions are Chinese for the `ch` locale and English for every other locale. The four background descriptions are currently category-level placeholders.
 - A root is routed to one trader by walking its real template parent chain (for weapon/equipment presets, the root template's chain decides). Routing affects only which trader sells it, never prices or children.
 
@@ -46,6 +46,21 @@ All four traders share the Furina-Trader mod name but are independent traders; e
 - Outside a raid, the right-click menu shows "Unpack". A second confirmation describes what will happen; confirming places all **241 snapshot keys** into the stash at once — including 3 quest keys, 14 keycards and one 1×2 key (`item_key_labyrinth_torch`).
 - All 241 keys are **not FiR**, **not de-duplicated** (keys you already own are granted again) and **not random**.
 - The SICC is **consumed** on success. If the stash lacks space the whole action is cancelled and the SICC is kept. If a warning appears or the count/template check fails, newly added items are rolled back and the SICC is kept.
+
+## Selling items to the traders (buyback)
+
+- All four traders buy items back. Each trader's `items_buy.category` now has **38 base classes**: the previous 36 plus `CompoundItem` (`566162e44bdc2d3f298b4573`) and `Flyer` (`6759673c76e93d8eb20b2080`); `items_buy_prohibited` remains empty. Under the client's `TraderInfo.CanBuyItem` category test, **every node of all 4469 / 4469 catalogue root offers** is eligible for buyback (previously 4304 / 4469). The custom All-Keys SICC's parent chain also ends at `CompoundItem`, so it is sellable too.
+- Eligibility comes from the client's `items_buy` / `items_buy_prohibited` check: the root and **all** of its children must match the categories and must not be prohibited. `sell_category` / `items_sell` are not used by this client path. `excludedTemplates` only suppresses offers; it does not block buyback of that template.
+- Buyback uses the stock client formula `floor(static base price × (1 − buy_price_coef / 100))`. All four loyalty levels of all four traders have `buy_price_coef = 50`, i.e. **50% of the base price, rounded down**, paid in roubles. `priceOverrides`, `priceMultiplier` and this mod's purchase pricing rules **do not affect** sell prices.
+- The static base price comes from SPT's handbook price cache (`RagfairPriceService.GetAllStaticPrices()`). A server-side Harmony postfix on `TraderController.GetItemPrices` fills, for our four traders' responses only, **missing or ≤ 0** `prices` entries of catalogue nodes and the custom SICC with `fallbackPrice` (default 30000). The postfix copies the response's price dictionary before filling it, leaves the shared cache, the handbook and other traders' responses untouched, and never reads `priceOverrides`. The baseline data has 359 catalogue nodes with a missing/zero handbook price, plus the custom SICC; with `enable_mode_items=true` the same fallback covers scanned nodes that lack a positive handbook price.
+- The stock client `PriceCalculator` restrictions still apply: items below or past their durability threshold, medical/food items with insufficient resources, containers holding loose (non-slot) items, and other abnormal-state items cannot be sold. This mod does not patch that client logic and does not add abnormal-state buyback.
+- Example: with the default `fallbackPrice=30000`, an ordinary catalogue node without a handbook price sells for `floor(30000 × 50%) = 15000` roubles. Items with a positive handbook price use that static handbook price, not `prices.json`, `priceOverrides` or our purchase offers. The All-Keys SICC uses `fallbackPrice → 50%` as well.
+
+## Refresh timer and compatibility
+
+- At registration, each of the four traders adds its own `TraderConfig.UpdateTime` entry whose interval is `[refresh, refresh]`. `refresh` is read at startup from the global `TraderConfig.UpdateTimeDefault` (benchmark 3600), falling back to 3600 if it is non-positive or missing. The `nextResupply` field in `Data\traders\*.json` is not the final authority: `TraderController.Load()` calls `TraderHelper.GetNextUpdateTimestamp()` → `GetTraderUpdateSeconds()`, which takes the **first `UpdateTime` entry matching the trader ID**; only when none exists does SPT use `UpdateTimeDefault` and append an entry. After expiry, `TraderAssortHelper.ResetExpiredTrader` resets the offers and recomputes `Base.NextResupply`.
+- The conflict rule is simply "the first matching `UpdateTime` entry wins". The installed SVM changes only the vanilla Fence `UpdateTime` (`StockTime × 60` seconds) and leaves our entries and `UpdateTimeDefault` alone, so **there is currently no timer conflict with SVM**. If another mod deliberately overrides the entry for the same trader ID or the whole list, the entry actually present in `UpdateTime` at startup decides; this mod does not add interoperability code or hot-reload.
+- This mod has no separate refresh-interval option. To change the cadence globally, change SPT's global `TraderConfig.UpdateTimeDefault` or use a mod that deliberately overrides `UpdateTime`. Other SVM trader options (price or quantity multipliers, etc.) can still affect this mod's offers; that is a separate compatibility surface and has not been specifically tested in game.
 
 ## Requirements
 
@@ -96,20 +111,38 @@ File: `SPT_Runtime\user\mods\Furina-Trader\Data\config.jsonc`. Keep your edits w
 
 ```jsonc
 {
-  // Master switch for all four traders.
+  // Master switch for all four traders. false disables the mod completely:
+  // no SICC template, no traders, no offers and no unpack handler are installed.
   "enabled": true,
 
-  // false: bundled 4.1.6 baseline snapshot and baseline prices.
-  // true: rebuild the catalogue and prices from live templates, default
-  //       presets and price tables after other mods have loaded.
+  // false: sell the bundled SPT 4.1.6 baseline catalogue and baseline prices.
+  // true: rebuild the catalogue and prices from the live templates, default
+  //       presets and price tables after other mods have loaded. The All-Keys
+  //       SICC still grants the fixed baseline set of 241 keys.
   "enable_mode_items": false,
 
-  // Roubles for a node without override, price-book price or positive handbook price.
+  // Purchase price: base roubles for a node with no priceOverride and no
+  // positive price-book/handbook price, applied before priceMultiplier.
+  // Sell price: when a catalogue node (or the custom SICC) has no positive
+  // handbook price in SPT's static price cache, this value fills that gap in
+  // the sell-price response for our traders only. priceOverrides and
+  // priceMultiplier never affect sell prices.
   "fallbackPrice": 30000,
 
+  // Multiplies the summed purchase base price of a root item and all of its
+  // children. Does not affect what traders pay when buying from the player.
   "priceMultiplier": 1.0,
+
+  // Purchase base prices in roubles before priceMultiplier (template id ->
+  // price). Not used for sell prices.
   "priceOverrides": {},
+
+  // Finite root stock (template id -> positive integer). Without an entry a
+  // root item is unlimited.
   "stockOverrides": {},
+
+  // Root template ids to keep out of every trader's offers. Does not block
+  // buying those templates back from the traders.
   "excludedTemplates": []
 }
 ```
@@ -118,11 +151,11 @@ File: `SPT_Runtime\user\mods\Furina-Trader\Data\config.jsonc`. Keep your edits w
 | --- | --- |
 | `enabled` | Master switch for all four traders. When `false` the whole mod is not loaded: no trader, no SICC template, no unpack patch and no offers. |
 | `enable_mode_items` | `false` (default) uses the bundled baseline snapshot and does not include runtime-added content; `true` scans the live template/preset/price tables at startup and rebuilds the catalogue. |
-| `fallbackPrice` | Positive number, default `30000`. Used as a node's base price when no positive value is available from `priceOverrides`, the applicable price book or the handbook. It still goes through the multiplier, rounding and the 1-rouble minimum. |
-| `priceMultiplier` | Positive multiplier applied to each root offer's base total (default `1.0`). |
-| `priceOverrides` | `template ID -> base price`. Replaces that template's unit price in every item tree before summing and applying the multiplier. Must be positive. Snapshot mode can only override templates present in the baseline snapshot; live mode accepts any template present in the live template table at scan time. |
+| `fallbackPrice` | Positive number, default `30000`. Purchasing: when a node has no positive value from `priceOverrides`, the applicable price book and the handbook, this is its node base price; it still goes through the multiplier, rounding and the 1-rouble minimum. Buyback: only when the template (or the custom SICC) has a missing or ≤ 0 handbook price in SPT's static price cache, this is the **buyback base price** filled into the price-response copy for our four traders; unaffected by `priceOverrides` / `priceMultiplier`. |
+| `priceMultiplier` | Positive multiplier applied to each root offer's purchase base total (default `1.0`). **Affects purchase prices only, never buyback offers.** |
+| `priceOverrides` | `template ID -> purchase base price`. Replaces that template's unit price in every item tree before summing and applying the multiplier. Must be positive. Snapshot mode can only override templates present in the baseline snapshot; live mode accepts any template present in the live template table at scan time. **Affects purchase prices only, never buyback offers.** |
 | `stockOverrides` | `template ID -> positive integer`. Overrides that root item's finite stock; absent means unlimited. |
-| `excludedTemplates` | Root items **not to list** (applies to all four traders). Does not prevent that template from appearing as a child of another offer. |
+| `excludedTemplates` | Root items **not to list** (applies to all four traders). Does not prevent that template from appearing as a child of another offer, nor does it block buying that template back from the traders. |
 
 - Validation is strict: an invalid multiplier, unknown template ID, non-positive price or non-positive-integer stock produces a warning and is ignored. A non-positive/non-finite `priceMultiplier` or `fallbackPrice` prevents the mod from loading; a missing/unparsable config or `enabled=false` also prevents anything from being registered.
 - For the All-Keys SICC, `priceOverrides` / `stockOverrides` look up the custom template ID `b6f0079070ece11c171acff9` first, then fall back to the original SICC ID `5d235bb686f77443f4331278`. To exclude the All-Keys SICC you must use its custom template ID; the original SICC is controlled separately by the original template ID.
@@ -145,8 +178,10 @@ File: `SPT_Runtime\user\mods\Furina-Trader\Data\config.jsonc`. Keep your edits w
    - **live mode**: a positive price in the live `TemplateTable.Prices` (flea price book), then a positive price in live `TemplateTable.Handbook.Items`;
    - `fallbackPrice` (default `30000`) if none of the above exists.
 4. **Root offer price** = sum of the effective base prices of **all nodes** in the tree × `priceMultiplier`, rounded to an integer rouble with `AwayFromZero`, minimum 1 rouble. No root is skipped for a missing price.
-5. **Stock**: roots default to `UnlimitedCount=true` and `StackObjectsCount=9999999`. A root in `stockOverrides` gets `UnlimitedCount=false` and `StackObjectsCount=N`. Stock overrides apply to the root's template ID; stock is refreshed with SPT's trader reset every 3600 s (the default configured refresh interval).
-6. **Other**: no per-player purchase limit field; currency is roubles; all four `loyaltyLevels` in each `traders\*.json` have zero requirements and every offer uses loyalty level 1, so everything is available from the start. All four share the same `UpdateTime` entry (3600–3600 s).
+5. **Stock**: roots default to `UnlimitedCount=true` and `StackObjectsCount=9999999`. A root in `stockOverrides` gets `UnlimitedCount=false` and `StackObjectsCount=N`. Stock overrides apply to the root's template ID; stock is refreshed with SPT's trader reset according to the `UpdateTime` entry described in "Refresh timer and compatibility".
+6. **Other**: no per-player purchase limit field; currency is roubles; all four `loyaltyLevels` in each `traders\*.json` have zero requirements and every offer uses loyalty level 1, so everything is available from the start. Each trader writes its own `UpdateTime` entry (3600–3600 s by default; see "Refresh timer and compatibility").
+
+> The rules above are the trader-to-player purchase price rules. Eligibility, price source and limits for player-to-trader sales are in "Selling items to the traders (buyback)".
 
 With the baseline data every one of the 4469 candidates is offered: 4113 roots have prices for all nodes; the other 356 roots (354 single-root candidates plus 2 composite presets that are missing 5 child-template prices in total, i.e. 359 nodes) use `fallbackPrice`. So the default is **4469 item root offers + 1 All-Keys SICC = 4470 root offers**, containing **6341 item records**. To avoid the fallback on a node, supply a `priceOverrides` entry for it; the five currently unpriced child templates are `67446fdd752be02c220f27b3`, `68c2d8a05a62f5af2d095fe7`, `68c2de2248616dad9e081d00`, `68c2e040f5b74996770e140c` and `68c2e074f9ad4682dd0d5c1d`.
 
@@ -167,7 +202,7 @@ With the baseline data every one of the 4469 candidates is offered: 4113 roots h
 - **Are items added by other mods included?** Not in the default baseline mode: it reads only the packaged 4.1.6 `catalog.json` and does not scan, merge or hot-reload. With `enable_mode_items=true`, during startup at order `399999` the server reads the template table, default presets and price tables **as they exist then**, and rebuilds the catalogue. Templates already registered at that moment with `_type=Item` and a non-empty prefab path are included, along with their default weapon/equipment presets, slot plates, ammo-pack completion and prices. Mod content registered after that scan is not seen, and later runtime changes to templates, presets or prices do not trigger a rebuild. This mode only affects this mod's own offers and never modifies other mods; full compatibility depends on each mod's load timing and data and has not been verified in game. Live-added roots are also routed to one of the four traders by parent chain; roots with no matching specific chain go to Ceobo.
 - **How are unpriced items handled?** For each node the order is `priceOverrides` (must be positive) → applicable price book (the snapshot `basePrice` in baseline mode; live `Prices` → positive live `Handbook` price in live mode) → `fallbackPrice` (default 30000 roubles). No root is skipped for missing price, and there is no 0- or 1-rouble placeholder. With baseline data, 359 nodes (354 single-root candidates plus 5 child templates in 2 composite presets) use the fallback. `priceOverrides` replaces that node's effective base price by template ID; pricing still uses `(sum of effective node base prices) × priceMultiplier`, rounded to whole roubles with a minimum of 1. Invalid overrides produce a warning per entry and are ignored. Overriding only a root template replaces only the root node's unit price in its tree.
 - **How are flea-banned items handled?** `CanSellOnRagfair=false` is neither a filter nor a pricing rule. Such items are offered like any other item as long as they are `_type=Item` and have a non-empty prefab path, then routed by parent chain. Pricing follows the same formula; there is no flea-ban markup, discount or separate category. The traders themselves are not listed on the flea market. The 120 `_type=Node` templates and 84 Item templates whose `_props.Prefab.path` is empty do not enter the catalogue, regardless of price or flea status, and overrides cannot add them back. The original SICC goes to Rossi. The All-Keys SICC is a hand-written offer outside the catalogue and flea filtering: it reuses the original appearance and is set up as a single-use container. Its base price is the original SICC's baseline `1,759,720` roubles in baseline mode; in live mode it is the original SICC's positive live price (or `fallbackPrice` if none). `priceOverrides` checks the custom ID first, then the original SICC ID, then the price is multiplied by `priceMultiplier`, rounded and clamped to at least 1 rouble. It is not filtered out by flea-ban flags and is not listed as an item on the flea market.
-- **Will offers appear on more than one trader?** Each catalogue root goes to exactly one trader; the custom SICC appears only on Rossi. The original SICC also goes to Rossi and follows the normal catalogue rules for `excludedTemplates` and price overrides. All four traders use `nextResupply` and the SPT `UpdateTime` of 3600 s.
+- **Will offers appear on more than one trader?** Each catalogue root goes to exactly one trader; the custom SICC appears only on Rossi. The original SICC also goes to Rossi and follows the normal catalogue rules for `excludedTemplates` and price overrides. Each trader's `nextResupply` and SPT `UpdateTime` follow the startup `UpdateTimeDefault` (3600 s by default); see "Refresh timer and compatibility".
 
 ## Building from source
 
@@ -204,15 +239,17 @@ dotnet build .\FurinaTrader.Client.csproj -c Release
   - after parent-chain routing, baseline roots / item records are: Rossi 243 / 243, Furina 2169 / 3215, Kei 413 / 626, Ceobo 1645 / 2257.
 - Using the built `FurinaTrader.Server.dll` to call `JsonSerializer.Deserialize<ModConfig>` offline: the repository's shipped `config.jsonc` parses as `enable_mode_items=False`; the copy in the local install directory, already set to `true`, parses as `enable_mode_items=True`. This verifies the `[JsonPropertyName("enable_mode_items")]` fix (the old code lacked the attribute, so the field never bound and the log kept printing false).
 - Client IL check: `TradingGridView.ApplyFilter` calls `ItemSorter.Sort(IEnumerable<Item>)` and immediately stores the result with `stloc.0`; the call to `PinSiccFirst(List<Item>)` inserted by the transpiler preserves stack balance. Even if the old `TraderDealScreen.PrepareTraderGrid` postfix changed that method's return value, the second `ItemSorter.Sort` inside `ApplyFilter` would overwrite it; it has therefore been replaced by the pin inside `ApplyFilter`.
+- **Buyback coverage (added this round)**: a node-by-node check of the baseline catalogue confirms that, after adding `CompoundItem` and `Flyer`, every node of all 4469 root offers matches the four traders' `items_buy.category` (previously 4304 / 4469). The custom All-Keys SICC's chain `RandomLootContainer → SearchableItem → CompoundItem → Item` is also covered. All four `traders\*.json` files have 38 unique categories, an empty `items_buy_prohibited`, and `buy_price_coef = 50` on all four loyalty levels.
+- **Buyback supply-price patch (added this round)**: `TraderController.GetItemPrices` assigns the shared `GetAllStaticPrices()` dictionary directly to the response's `Prices`, so the postfix fills only a copied dictionary and leaves the shared cache and `CurrencyCourses` untouched. It applies only to the four custom trader IDs, fills only missing or ≤ 0 entries, and never uses `priceOverrides` / `priceMultiplier`. The baseline data has 359 catalogue nodes with a missing/zero handbook price; the patch's candidate set covers every catalogue node plus the custom SICC.
 - No game DLL is copied; default `bin\Release\` contains only self-built artifacts and `Data\`.
 
 ### Not yet verified (you must confirm in game)
 
 - The mod author did not start the game, launcher or SPT server for runtime testing, and has not performed an in-game purchase, unpack or stash check.
 - User-side run record (local time, 2026-12-19): after fixing the casing of the `QuestAssort` keys, the single-trader version started successfully; the log shows the client requesting its avatar and the offer list `getTraderAssort/50a657066b26143f24f86f09`. Purchase, unpack and stash checks are still unverified.
-- User-side run record (local time, 2026-12-20 early morning): the log only contained a baseline-mode startup (`enable_mode_items=false`). Even though the installed config said `true`, the old version still logged baseline mode because of the JSON binding defect above. That is fixed now with offline deserialization evidence, but **the four-trader version, the live-scan path and the new ordering patch have not yet been verified in the running game**.
-- Comment/trailing-comma tolerance in `config.jsonc` has been verified by offline deserialization; whether the running game uses the same parser still needs confirmation from the new log (`enable_mode_items=true` and `Catalogue mode: runtime`).
-- The client Harmony patches have not been tried in 4.1.6 in practice (confirmation UI, cancel, error/rollback messages, UI refresh after the SICC is consumed, and the `TradingGridView.ApplyFilter` transpiler that pins the All-Keys SICC to the front of the final offer list).
+- User-side run record (local time, 2026-12-20 early morning, four-trader build `51ba686`): the user confirmed that all four traders appear and open normally, and that the All-Keys SICC is the first entry in Rossi's default offer list. **The new 38-category buyback coverage and the supply-price fallback patch added this round have not been tested in game; the live-scan path has also not yet been confirmed by the user in a running game.**
+- Comment/trailing-comma tolerance in `config.jsonc` has been verified by offline deserialization; the running game's parser can still be confirmed from the new log (`enable_mode_items=true` and `Catalogue mode: runtime`).
+- Other client Harmony interactions (confirmation UI, cancel, error fallback message, UI refresh after the SICC is consumed) have not yet been confirmed in game; the `TradingGridView.ApplyFilter` first-position ordering was confirmed by the user on the four-trader build.
 - Full runtime coexistence with the server/client and `BlueheadsAIOTrader` is unverified; user-side logs show both loading in the same startup in the old version, but the four-trader version and interactions such as buying and unpacking have not been specifically tested.
 - Loading/scrolling performance of 4470 root offers in the trader UI under load was not measured.
 
@@ -223,11 +260,12 @@ dotnet build .\FurinaTrader.Client.csproj -c Release
 3. Open 洛茜 (Rossi): keys, the original SICC and the custom "All-Keys SICC" should be there; the All-Keys SICC should be the first item in the default list (if you search/filter inside the trader UI and the result contains it, it should still be pinned to the front). Check that the original SICC is on Rossi and does not appear on Ceobo.
 4. Spot-check 芙宁娜 (Furina): a gun with attachments and ammo in its magazine. Spot-check 凯伊 (Kei): an ammo pack (for example `ammo_box_556x45_xx_m193ball` should contain its full ammo stack) and a single bullet item. Spot-check 刻俄柏 (Ceobo): armour/helmet with plates (for example the completed `item_equipment_helmet_6b47covered_winter`) and the previously unpriced `endlessBackpack` (now priced using `fallbackPrice`).
 5. Verify live scan: the log should show `Catalogue mode: runtime`, and `Assort summary (runtime)`'s `perTrader` counts and roots should reflect the mods loaded. Check whether items registered by other mods before the scan appear under the appropriate category trader; roots with no matching chain go to Ceobo. This item verifies that `enable_mode_items=true` now actually takes effect.
-6. Buy Rossi's All-Keys SICC with enough roubles (1,759,720 roubles at the default multiplier 1.0). In the stash its right-click menu should offer "Unpack" and no "Open"; it should not offer Unpack in a raid. Click Unpack: a confirmation dialog should appear. Cancel and verify the SICC is still there with no new keys.
-7. Confirm with enough free stash space: you should receive 241 keys (including 3 quest keys, 14 keycards and the 1×2 `item_key_labyrinth_torch`), all non-FiR, duplicates of keys you already own included, and the SICC is gone.
-8. Fill the stash, buy another SICC and try to unpack: expect a not-enough-space message, no new keys and the SICC kept. Free space and retry successfully.
-9. Change `Data\config.jsonc` to test `fallbackPrice` (for example 12345), `priceOverrides`, `stockOverrides` and `excludedTemplates`; restart and confirm they take effect with matching log stats. Set `enable_mode_items` to `false` and confirm the log shows bundled mode; set `enabled` to `false` and confirm the four traders and the SICC are gone. Restore your desired config afterwards.
-10. Uninstall test: remove both installed directories and restart; the temporary template and the four traders should be gone (profiles and baseline data are untouched).
+6. **Buyback test (added this round)**: open any trader and sell, through the native sell flow, a `CompoundItem` or flyer item that previously could not be sold (for example any container/box or a `Flyer` descendant). Then try an item with no positive handbook price, such as `endlessBackpack` (`56e294cdd2720b603a8b4575`) or a purchased All-Keys SICC. A quote should appear and the sale should pay `floor(fallbackPrice × 50%)` (15000 roubles by default; the same for the All-Keys SICC); items with a positive handbook price still use handbook × 50%. Changing `priceOverrides` / `priceMultiplier` must not change sell prices; depleted-durability items and containers holding loose items must still be rejected. The server log should contain `Sell-price fallback patch installed: ...`.
+7. Buy Rossi's All-Keys SICC with enough roubles (1,759,720 roubles at the default multiplier 1.0). In the stash its right-click menu should offer "Unpack" and no "Open"; it should not offer Unpack in a raid. Click Unpack: a confirmation dialog should appear. Cancel and verify the SICC is still there with no new keys.
+8. Confirm with enough free stash space: you should receive 241 keys (including 3 quest keys, 14 keycards and the 1×2 `item_key_labyrinth_torch`), all non-FiR, duplicates of keys you already own included, and the SICC is gone.
+9. Fill the stash, buy another SICC and try to unpack: expect a not-enough-space message, no new keys and the SICC kept. Free space and retry successfully.
+10. Change `Data\config.jsonc` to test `fallbackPrice` (for example 12345), `priceOverrides`, `stockOverrides` and `excludedTemplates`; restart and confirm they take effect with matching log stats. Set `enable_mode_items` to `false` and confirm the log shows bundled mode; set `enabled` to `false` and confirm the four traders and the SICC are gone. Restore your desired config afterwards.
+11. Uninstall test: remove both installed directories and restart; the temporary template and the four traders should be gone (profiles and baseline data are untouched).
 
 ## Special thanks
 

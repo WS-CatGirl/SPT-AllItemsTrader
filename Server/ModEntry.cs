@@ -199,6 +199,31 @@ public sealed class ModEntry : IOnLoad
             }
         }
 
+        var sellSupplyTemplates = CollectSellSupplyTemplates(catalog!);
+        try
+        {
+            SellPriceSupplyPatch.Install(
+                TraderDefinitions.All.Select(d => d.Id),
+                sellSupplyTemplates,
+                _config.FallbackPrice);
+        }
+        catch (Exception ex)
+        {
+            _siccReady = false;
+            _logger.Error(
+                "[Furina-Trader] Failed to install the sell-price fallback patch; traders not registered: " + ex,
+                ex);
+            return;
+        }
+
+        _logger.Info(
+            $"[Furina-Trader] Sell-price fallback patch installed: traders={TraderDefinitions.All.Count}, " +
+            $"candidateTemplates={sellSupplyTemplates.Count}, " +
+            $"fallbackPrice={_config.FallbackPrice.ToString(CultureInfo.InvariantCulture)} " +
+            "(fills missing/non-positive static prices in a per-response copy for our traders only; " +
+            "handbook and shared cache untouched; priceOverrides and priceMultiplier not used).",
+            null);
+
         var refresh = _traderConfig.UpdateTimeDefault > 0 ? _traderConfig.UpdateTimeDefault : ResupplySeconds;
         var totalOffers = 0;
         var totalRecords = 0;
@@ -756,6 +781,30 @@ public sealed class ModEntry : IOnLoad
         }
 
         return true;
+    }
+
+    private static HashSet<MongoId> CollectSellSupplyTemplates(CatalogDocument catalog)
+    {
+        var templates = new HashSet<MongoId> { new(FurinaConstants.SiccTemplateId) };
+        foreach (var listing in catalog.Listings)
+        {
+            if (listing?.Nodes is null)
+            {
+                continue;
+            }
+
+            foreach (var node in listing.Nodes)
+            {
+                if (node is null || string.IsNullOrWhiteSpace(node.Tpl))
+                {
+                    continue;
+                }
+
+                templates.Add(new MongoId(node.Tpl));
+            }
+        }
+
+        return templates;
     }
 
     private bool TryResolveListingBasePrice(
