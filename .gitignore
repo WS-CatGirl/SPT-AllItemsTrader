@@ -13,6 +13,8 @@ artifacts/
 .vs/
 *.user
 *.suo
+__pycache__/
+*.py[cod]
 
 # Local commit message helper (ignored per homelab guardrails)
 /COMMIT_MSG.txt

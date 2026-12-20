@@ -21,7 +21,7 @@ internal static class OpenRandomLootContainerPatch
     private static bool _installed;
     private static Harmony? _harmony;
 
-    public static void Install(ModEntry handler)
+    public static void Install(ModEntry handler, MethodInfo target)
     {
         _handler = handler;
         if (_installed)
@@ -29,21 +29,9 @@ internal static class OpenRandomLootContainerPatch
             return;
         }
 
-        var target = AccessTools.Method(
-            typeof(InventoryController),
-            nameof(InventoryController.OpenRandomLootContainer),
-            new[]
-            {
-                typeof(PmcData),
-                typeof(OpenRandomLootContainerRequestData),
-                typeof(MongoId),
-                typeof(ItemEventRouterResponse),
-            });
         if (target is null)
         {
-            throw new MissingMethodException(
-                typeof(InventoryController).FullName,
-                nameof(InventoryController.OpenRandomLootContainer));
+            throw new ArgumentNullException(nameof(target));
         }
 
         var prefix = typeof(OpenRandomLootContainerPatch).GetMethod(

@@ -28,11 +28,17 @@ internal static class SellPriceSupplyPatch
     public static void Install(
         IEnumerable<MongoId> traderIds,
         IEnumerable<MongoId> fallbackTemplates,
-        double fallbackPrice)
+        double fallbackPrice,
+        MethodInfo target)
     {
         if (double.IsNaN(fallbackPrice) || double.IsInfinity(fallbackPrice) || fallbackPrice <= 0d)
         {
             throw new ArgumentOutOfRangeException(nameof(fallbackPrice), "fallbackPrice must be a positive finite number.");
+        }
+
+        if (target is null)
+        {
+            throw new ArgumentNullException(nameof(target));
         }
 
         _traderIds = new HashSet<MongoId>(traderIds);
@@ -44,10 +50,6 @@ internal static class SellPriceSupplyPatch
             return;
         }
 
-        var target = AccessTools.Method(typeof(TraderController), nameof(TraderController.GetItemPrices))
-            ?? throw new MissingMethodException(
-                typeof(TraderController).FullName,
-                nameof(TraderController.GetItemPrices));
         var postfix = typeof(SellPriceSupplyPatch).GetMethod(
             nameof(Postfix),
             BindingFlags.Static | BindingFlags.NonPublic)

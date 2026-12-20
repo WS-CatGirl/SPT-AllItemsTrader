@@ -231,8 +231,8 @@ def main() -> int:
 
     if CUSTOM_SICC_TPL in items:
         raise SystemExit(f"custom SICC id collides with an existing item: {CUSTOM_SICC_TPL}")
-if SICC_TRADER_ID in items:
-    raise SystemExit(f"SICC trader id collides with an existing template: {SICC_TRADER_ID}")
+    if SICC_TRADER_ID in items:
+        raise SystemExit(f"SICC trader id collides with an existing template: {SICC_TRADER_ID}")
 
     item_templates = {
         tpl: template for tpl, template in items.items() if template.get("_type") == "Item"
