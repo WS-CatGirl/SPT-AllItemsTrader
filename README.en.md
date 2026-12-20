@@ -2,7 +2,7 @@
 
 > A dual-side SPT 4.1.6 mod: four category traders, plus an "All-Keys SICC" sold only by Rossi that releases all 241 keys at once.
 
-[中文 README](README.md) · [MIT License](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md) · Author: 白丝小猫娘
+[中文 README](README.md) · [MIT License](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md) · Author: WS-CatGirl (路边一只萝莉控芙芙)
 
 ## The four traders
 
@@ -144,4 +144,4 @@ dotnet run --project .\tests\FurinaTrader.Tests\FurinaTrader.Tests.csproj -c Rel
 
 ## License
 
-[MIT License](LICENSE) © 2026 白丝小猫娘
+[MIT License](LICENSE) © 2026 WS-CatGirl (路边一只萝莉控芙芙)

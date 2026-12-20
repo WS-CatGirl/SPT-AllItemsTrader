@@ -2,7 +2,7 @@
 
 > SPT 4.1.6 双端模组：四位按类别分工的商人，以及只在洛茜处出售、可以拆出全部 241 把钥匙的「全钥匙 SICC」。
 
-[English README](README.en.md) · [MIT License](LICENSE) · [第三方声明](THIRD_PARTY_NOTICES.md) · 作者：白丝小猫娘
+[English README](README.en.md) · [MIT License](LICENSE) · [第三方声明](THIRD_PARTY_NOTICES.md) · 作者：WS-CatGirl（路边一只萝莉控芙芙）
 
 ## 四位商人
 
@@ -146,4 +146,4 @@ dotnet run --project .\tests\FurinaTrader.Tests\FurinaTrader.Tests.csproj -c Rel
 
 ## 许可证
 
-[MIT License](LICENSE) © 2026 白丝小猫娘
+[MIT License](LICENSE) © 2026 WS-CatGirl（路边一只萝莉控芙芙）

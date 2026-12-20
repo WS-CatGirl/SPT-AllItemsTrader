@@ -10,7 +10,7 @@ public static class FurinaConstants
     public const string ClientPluginGuid = "com.ws-catgirl.furina.client";
     public const string ModName = "Furina-Trader";
     public const string ModVersion = "1.0.0";
-    public const string ModAuthor = "白丝小猫娘";
+    public const string ModAuthor = "WS-CatGirl（路边一只萝莉控芙芙）<whitesocks_crs@outlook.com>";
     public const string ModUrl = "https://github.com/WS-CatGirl/SPT-AllItemsTrader";
     public const string License = "MIT";
 
