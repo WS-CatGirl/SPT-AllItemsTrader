@@ -16,7 +16,7 @@
 | 刻俄柏 (Ceobo) | `964f0c4187f5d341b97fe368` | 其余所有可用根商品（护甲/头盔、容器、医疗、食物、杂物、手雷等） | 1645 | 2257 |
 | **合计** | | | **4470** | **6341** |
 
-- 四位商人均常驻藏身处，使用卢布结算，初始即满足四级忠诚的全部条件；没有任务、对话或语音内容。默认无限库存，刷新间隔沿用 SPT 启动时读取的全局 `TraderConfig.UpdateTimeDefault`（基准 3600 秒，非正或读不到时回退 3600 秒），四位商人各自写入 `UpdateTime` 条目；不上架跳蚤市场。详见下文「刷新计时与兼容性」。
+- 四位商人均常驻藏身处，使用卢布结算，初始即满足四级忠诚的全部条件；没有任务、对话或语音内容。默认无限库存，刷新间隔沿用 SPT 启动时读取的全局 `TraderConfig.UpdateTimeDefault`（基准 3600 秒，非正或读不到时回退 3600 秒），四位商人各自写入 `UpdateTime` 条目；四位商人均已注册为跳蚤市场卖家，名下全部交易商报价会由 SPT 一并生成到跳蚤市场。详见下文「刷新计时与兼容性」。
 - 商人显示名在游戏与文档中统一为「中文名 (English)」；`ch` 语言使用中文简介，其余语言使用英文简介。四段简介目前只是按类别写的占位介绍。
 - 商品归类按实际模板父链判断（整枪/预设以根物品的父链为准）：见下表。归类只决定由哪位商人出售，不改变价格与子物品。
 
@@ -36,6 +36,7 @@
 - `enable_mode_items=true`（实时扫描）：服务端启动时读取**当时已经加载**的实时模板表、默认武器/装备预设与价格表重建目录，因此可以收录其它模组在本模组扫描前注册的物品。全钥匙 SICC 的 241 把钥匙仍是固定基准集合。
 - 枪械、护甲/头盔使用默认 **整枪/整套预设**，子配件、插板、弹匣内弹药随根物品一并发货；未进默认装备预设的护甲按槽位补上内置锁定插板，弹药包补上整组默认弹药。同时每个符合条件的分项模板也都可以单独购买。
 - 不按 `QuestItem`、`IsUnbuyable`、`IsUnsaleable`、`DiscardingBlock`、`CanSellOnRagfair=false` 等标记过滤商品。
+- 四位商人在注册成功后会把 ID 写入 `RagfairConfig.Traders`。SPT 的 `RagfairServer` 会在启动（`RagfairCallbacks.OnLoad`，晚于本模组的加载时点）和每次补货时从交易商报价生成跳蚤报价；因此 `enable_mode_items=true` 收录的模组物品同样可在跳蚤市场按物品搜索到。
 - 两种模式都排除 `_type=Node` 模板与 prefab 路径为空的 Item，也排除本模组自己的全钥匙 SICC（它单独生成，并固定归洛茜）。
 
 ## 全钥匙 SICC
@@ -203,7 +204,7 @@
 
 - **其他模组新增的物品会加入吗？** 默认基准模式不会：只读随包的 4.1.6 基准 `catalog.json`，不扫描、不合并、不热更新。`enable_mode_items=true` 时，服务端在启动的 `399999` 时机读取**当时**的模板表、默认预设与价格表并重建目录：届时已经注册且满足「`_type=Item` 且 prefab 路径非空」的模板会进入目录；其默认武器/装备预设、槽位插板、弹药包补全与价格也随之读取实时数据。扫描之后才注册的模组内容不会被看到，运行时对模板/预设/价格的后续修改也不会触发重建。该模式只影响本模组自己的报价，不会修改其他模组；完整兼容性取决于各模组的加载时机与数据，尚未实机验证。实时新增的根商品同样按厂商父链归入四位商人；不属于任何特定父链的归刻俄柏。
 - **无价物品如何定价？** 每个节点按 `priceOverrides`（必须为正数）→ 适用价格表（基准快照的 `basePrice`，或实时模式的实时 `Prices` → 大于 0 的实时 `Handbook` 价格）→ `fallbackPrice`（默认 30000 卢布）依次取值。因此不再有因为缺价被跳过的根商品，也没有 0 或 1 卢布的占位。基准数据默认有 359 个节点使用兜底价。`priceOverrides` 按模板 ID 替换该节点的有效基准价；价格仍按 `(各节点有效基准价之和) × priceMultiplier` 四舍五入到整数卢布，最低 1 卢布。非法覆盖项会逐条写 warning 并忽略；若覆盖的是根模板，只替换该根节点在树中的单价。
-- **跳蚤禁售品如何处理？** `CanSellOnRagfair=false` 不是过滤或调价条件；这类物品只要属于 `_type=Item`、prefab 路径非空，就和普通物品一样上架并由四位商人按父链分流。价格遵循同一套公式，没有针对跳蚤禁售的加价、减价或单独分类。本模组商人本身不上架跳蚤市场。`_type=Node` 的 120 条模板和 84 个 `_props.Prefab.path` 为空的 Item 不进入目录（与是否有价、是否跳蚤禁售无关），无法通过覆盖项重新上架。原版 SICC 归洛茜。全钥匙 SICC 是手工条目，不走全物品目录或跳蚤筛选：它复用原版外观并设置为一次性容器；基准模式下价格为原版 SICC 的基准价 `1,759,720` 卢布，实时模式下取原版 SICC 的实时正价（无则 `fallbackPrice`）；`priceOverrides` 先查自定义 ID，再查原版 SICC ID，随后乘 `priceMultiplier` 并四舍五入、最低 1 卢布。它不因跳蚤禁售标志被过滤，也不会作为跳蚤商品上架。
+- **跳蚤禁售品如何处理？** `CanSellOnRagfair=false` 不是本模组的过滤或调价条件；这类物品只要属于 `_type=Item`、prefab 路径非空，就和普通物品一样上架并由四位商人按父链分流，价格遵循同一套公式，没有针对跳蚤禁售的加价、减价或单独分类。四位商人的 ID 已写入 `RagfairConfig.Traders`，SPT 会将它们作为卖家族并生成交易商跳蚤报价（本机 SPT 配置 `dynamic.blacklist.traderItems=false`，所以交易商报价不会按 `CanSellOnRagfair` 再过滤；本模组不修改 `ragfair.json`）。`_type=Node` 的 120 条模板和 84 个 `_props.Prefab.path` 为空的 Item 不进入目录（与是否有价、是否跳蚤禁售无关），无法通过覆盖项重新上架。原版 SICC 归洛茜。全钥匙 SICC 是手工条目，不走全物品目录或跳蚤筛选：它复用原版外观并设置为一次性容器；基准模式下价格为原版 SICC 的基准价 `1,759,720` 卢布，实时模式下取原版 SICC 的实时正价（无则 `fallbackPrice`）；`priceOverrides` 先查自定义 ID，再查原版 SICC ID，随后乘 `priceMultiplier` 并四舍五入、最低 1 卢布。它不因跳蚤禁售标志被过滤，并会随洛茜的 assort 作为跳蚤交易商报价上架。
 - **四位商人的报价会重复吗？** 每个目录根只归一位商人；自定义 SICC 只在洛茜处出现。原版 SICC 也归洛茜，并按其普通目录规则参与 `excludedTemplates` 与价格覆盖。四位商人的 `nextResupply` 与 SPT `UpdateTime` 由启动时的 `UpdateTimeDefault` 决定（默认 3600 秒），详见「刷新计时与兼容性」。
 
 ## 从源码构建
@@ -243,6 +244,7 @@ dotnet build .\FurinaTrader.Client.csproj -c Release
 - 客户端 IL 核对：`TradingGridView.ApplyFilter` 在调用 `ItemSorter.Sort(IEnumerable<Item>)` 后紧接 `stloc.0`；Transpiler 在调用后插入的 `PinSiccFirst(List<Item>)` 调用保持栈平衡。旧的 `TraderDealScreen.PrepareTraderGrid` Postfix 即使改变了该方法的返回值，也会被 `ApplyFilter` 里的二次 `ItemSorter.Sort` 覆盖，因此已改为在 `ApplyFilter` 内固定。
 - **回购覆盖（本轮新增）**：对基准目录逐节点验证，加入 `CompoundItem` 与 `Flyer` 后，4469 个根报价的全部节点均命中四位商人的 `items_buy.category`（此前 4304 / 4469）；自定义全钥匙 SICC 的父链 `RandomLootContainer → SearchableItem → CompoundItem → Item` 也在类别内。四个 `traders\*.json` 的 `items_buy.category` 均为 38 个且无重复，`items_buy_prohibited` 为空，四级 `buy_price_coef` 均为 50。
 - **回购供给价补丁（本轮新增）**：核对 `TraderController.GetItemPrices` 把共享的 `GetAllStaticPrices()` 字典直接赋给响应的 `Prices`，所以后置补丁只在复制出的字典里补值，不修改共享缓存或 `CurrencyCourses`；只对四个自定义商人 ID 生效，只填缺失或 ≤ 0 的条目，且不使用 `priceOverrides` / `priceMultiplier`。基准数据有 359 个目录节点的 handbook 价缺失/为 0，补丁候选集合覆盖目录全部节点和自定义 SICC。
+- **跳蚤市场卖家注册（本轮新增）**：核对 SPT 4.1.6 的 `RagfairHelper.GetDisplayableAssorts`、`RagfairServer.RefreshTraderOffers` 与 `RagfairOfferGenerator.GenerateFleaOffersForTrader`，跳蚤市场只处理 `RagfairConfig.Traders` 中登记的商人。本模组加载时机为 `OnLoadOrder.TraderRegistration + 99999`（399999），早于 `RagfairCallbacks` 的 `TypePriority = 900000`（`OnLoadAsync → ragfairServer.Load()`）；因此在四位商人注册完成后写入其 ID 即可让 SPT 在启动和补货时生成交易商跳蚤报价。未修改 `ragfair.json`，也未实机验证。
 - 未复制游戏 DLL；默认 `bin\Release\` 仅包含自建产物与 `Data\`。
 
 ### 尚未验证（必须由你本人在游戏内确认）
@@ -268,12 +270,14 @@ dotnet build .\FurinaTrader.Client.csproj -c Release
 9. 占满仓库后再买一个 SICC 并尝试拆开：应提示空间不足，没有新增任何钥匙，SICC 仍在；腾出空间后可再次成功拆开。
 10. 修改 `Data\config.jsonc` 测试 `fallbackPrice`（例如改成 12345）、`priceOverrides`、`stockOverrides`、`excludedTemplates`；重启后确认生效、日志有统计。把 `enable_mode_items` 改为 `false` 确认日志显示 bundled 模式；把 `enabled` 改为 `false` 后确认四位商人与 SICC 都不再出现。最后恢复期望配置。
 11. 卸载测试：移走两个安装目录后重启，确认临时模板与四位商人不再存在（不会改玩家存档或基准数据）。
+12. **跳蚤市场验证（本轮新增）**：进入后按物品搜索之前找不到的 BlackDivison 夜视仪，或任意模组物品 / 原版物品；应能看到「洛茜 (Rossi)」「芙宁娜 (Furina)」「凯伊 (Kei)」「刻俄柏 (Ceobo)」中对应卖家的交易商报价，全部商人类目（含跳蚤禁售品与全钥匙 SICC）都应生成交易商跳蚤报价。服务端日志应出现 `Flea market: registered 4 traders as sellers via RagfairConfig.Traders`。试着购买一笔报价确认能正常发货。若没有出现，先检查日志里是否有 `ragfair-no_trader_assorts_cant_generate_flea_offers` 或含 `flea` 的 warning。
 
 ## 特别鸣谢
 
 - **开发到护甲内嵌插板与弹药包子物品补全时**：我们参考了 **@bluehead24（bluehead）** 的 **[AIOTrader-For-SPT](https://github.com/bluehead24/AIOTrader-For-SPT)** 中 `InsertLockedPlate` 与 `InsertAmmoPack` 的实现。其中“**单节点护甲根按槽位首个 `locked=true` 过滤补上锁定插板**”以及“**弹药包按首个堆叠槽补上默认弹药栈，并写入对应的 `StackObjectsCount`**”的逻辑被改编并独立实现在本项目的 [generate_catalog.py](tools/generate_catalog.py) 与实时目录构建代码中。没有复制其源代码、商人/模板/物品 ID、数据表或头像等资源。原项目采用 MIT License（Copyright (c) 2025 bluehead），许可证原文见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 - **双模式目录（基准快照与启动时实时扫描）**：灵感来自 Blueheads AIOTrader 在启动时从实时模板表生成报价的做法；本项目的基准快照模式、实时扫描时机、定价回退与配置校验为独立实现，不复用其 DLL、代码或数据文件。
 - **开发 SPT 4.1.6 自定义商人注册时**：参考了 @bluehead24（bluehead）的 AIOTrader-For-SPT 中自定义商人的接口用法与数据格式（`TradersTable`、`TraderConfig`、`ImageRouter`、`LocaleTable` 的 transformer、`TraderBase` 与报价表字段）；本项目的注册、本地化与报价生成逻辑为独立实现，不依赖它的 DLL 或安装目录。
+- **跳蚤市场卖家注册（本轮新增）**：参考了 @bluehead24（bluehead）的 [AIOTrader-For-SPT](https://github.com/bluehead24/AIOTrader-For-SPT) 中 `AddCustomTraderHelper.RegisterCustomTrader` 把自定义商人 ID 加入 `RagfairConfig.Traders` 的做法，使 SPT 原版跳蚤市场为自定义商人生成报价；本项目在 `Server\ModEntry.cs` 独立实现，未复制其源代码或资源。
 
 ### 其他参考来源
 

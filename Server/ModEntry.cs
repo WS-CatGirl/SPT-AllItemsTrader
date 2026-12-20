@@ -52,6 +52,7 @@ public sealed class ModEntry : IOnLoad
     private readonly InventoryHelper _inventoryHelper;
     private readonly HttpResponseUtil _httpResponseUtil;
     private readonly PresetHelper _presetHelper;
+    private readonly RagfairConfig _ragfairConfig;
 
     private string _dataDir = string.Empty;
     private RuntimeConfig? _config;
@@ -69,7 +70,8 @@ public sealed class ModEntry : IOnLoad
         TraderConfig traderConfig,
         InventoryHelper inventoryHelper,
         HttpResponseUtil httpResponseUtil,
-        PresetHelper presetHelper)
+        PresetHelper presetHelper,
+        RagfairConfig ragfairConfig)
     {
         _logger = logger;
         _customItemService = customItemService;
@@ -82,6 +84,7 @@ public sealed class ModEntry : IOnLoad
         _inventoryHelper = inventoryHelper;
         _httpResponseUtil = httpResponseUtil;
         _presetHelper = presetHelper;
+        _ragfairConfig = ragfairConfig;
     }
 
     public Task OnLoadAsync(CancellationToken cancellationToken)
@@ -284,6 +287,21 @@ public sealed class ModEntry : IOnLoad
                 $"[Furina-Trader] Registered trader {definition.Key} ({definition.Id}): {bucket.RootOffers} root offers, {bucket.Items.Count} item records.",
                 null);
         }
+
+        // SPT builds flea offers only for traders listed in RagfairConfig.Traders
+        // (RagfairServer.RefreshTraderOffers/RagfairHelper.GetDisplayableAssorts).
+        // Our OnLoad runs before RagfairCallbacks.OnLoad, so adding the four IDs
+        // here makes SPT generate and expose their offers on the flea market at
+        // startup and again on every resupply. The dictionary value is not a
+        // toggle in SPT's reader; the key's presence marks the trader as a seller.
+        foreach (var definition in TraderDefinitions.All)
+        {
+            _ragfairConfig.Traders[definition.Id] = true;
+        }
+
+        _logger.Info(
+            $"[Furina-Trader] Flea market: registered {TraderDefinitions.All.Count} traders as sellers via RagfairConfig.Traders; SPT will generate flea offers from their assortments.",
+            null);
 
         _logger.Info(
             $"[Furina-Trader] Registered traders={TraderDefinitions.All.Count}: {totalOffers} root offers, {totalRecords} item records. Custom SICC={(siccListingAdded ? "listed" : "not listed")} (Rossi).",
