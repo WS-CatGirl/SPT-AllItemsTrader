@@ -23,6 +23,10 @@ internal static class Program
         Run("SICC rollback conditions", TestSiccRollback);
         Run("First Contact trigger boundaries", TestFirstContactTrigger);
         Run("First Contact targets and rewards", TestFirstContactObjectivesAndRewards);
+        Run("Trust Takes Time contract constants", TestTrustTakesTimeContract);
+        Run("Trust Takes Time customs FiR qualification", TestTrustTakesTimeQualification);
+        Run("Trust Takes Time quantity delta and accumulation", TestTrustTakesTimeDelta);
+        Run("Trust Takes Time handover verdicts", TestTrustTakesTimeHandover);
 
         Console.WriteLine($"Tests: {_passed} passed, {_failed} failed.");
         return _failed == 0 ? 0 : 1;
@@ -313,6 +317,262 @@ internal static class Program
         Check(
             !FirstContactRules.BossRoles.Contains("bossTagillaAgro") && !FirstContactRules.BossRoles.Contains("bossKillaAgro"),
             "event boss variants are outside the approved Boss target list");
+    }
+
+    private static void TestTrustTakesTimeContract()
+    {
+        Check(TrustTakesTimeRules.QuestId.Length == 24, "quest 02 id must be a 24-hex MongoId");
+        Check(TrustTakesTimeRules.QuestId.All(Uri.IsHexDigit), "quest 02 id must be hexadecimal");
+        Check(TrustTakesTimeRules.QuestId != TrustTakesTimeRules.PrerequisiteQuestId, "quest 02 id must differ from First Contact");
+        Check(
+            TrustTakesTimeRules.PrerequisiteQuestId == FirstContactRules.QuestId,
+            "quest 02 prerequisite must be First Contact");
+        Check(TrustTakesTimeRules.FurinaTraderId == FurinaConstants.FurinaTraderId, "quest 02 issuer must be Furina");
+        Check(TrustTakesTimeRules.ChenTraderId == "60cbe772fe891e0c2ad159c7", "quest 02 unlock target must be Chen Qianyu");
+
+        Check(TrustTakesTimeRules.ScavKills == 20, "Scav objective must be 20");
+        Check(TrustTakesTimeRules.PmcKills == 15, "PMC objective must be 15");
+        Check(TrustTakesTimeRules.BossKills == 2, "Glukhar objective must be 2");
+        Check(TrustTakesTimeRules.BossRole == "bossGluhar", "quest 02 boss role must be bossGluhar");
+        Check(!string.Equals(TrustTakesTimeRules.CustomsLocation, TrustTakesTimeRules.ReserveLocation, StringComparison.OrdinalIgnoreCase),
+            "kill location and supply location must be distinct");
+        Check(TrustTakesTimeRules.BossRole != "bossTest", "bossTest must never be a quest 02 target");
+
+        Check(TrustTakesTimeRules.RewardRoubles == 300000, "rouble reward must be 300000");
+        Check(TrustTakesTimeRules.RewardExperience == 4000, "EXP reward must be 4000");
+        Check(TrustTakesTimeRules.RewardStanding == 0.03d, "Furina standing reward must be 0.03");
+        Check(TrustTakesTimeRules.RewardGrizzlyCount == 2, "Grizzly reward count must be 2");
+        Check(TrustTakesTimeRules.RewardEtgCount == 2, "eTG-c change reward count must be 2");
+
+        Check(TrustTakesTimeRules.HandoverItems.Count == 3, "there must be three handover conditions");
+        Check(
+            TrustTakesTimeRules.HandoverItems.Select(item => item.ConditionId).Distinct(StringComparer.OrdinalIgnoreCase).Count() == 3,
+            "handover condition ids must be unique");
+        Check(
+            TrustTakesTimeRules.HandoverItems.Select(item => item.TemplateId).Distinct(StringComparer.OrdinalIgnoreCase).Count() == 3,
+            "handover templates must be unique");
+        Check(
+            TrustTakesTimeRules.HandoverItems.SequenceEqual(new[]
+            {
+                new HandoverRequirement("f1c057a1c7e14b679a0b2010", "5448fee04bdc2dbc018b4567", 3),
+                new HandoverRequirement("f1c057a1c7e14b679a0b2020", "59e3577886f774176a362503", 3),
+                new HandoverRequirement("f1c057a1c7e14b679a0b2030", "5734773724597737fd047c14", 2),
+            }),
+            "handover items must be Water x3, Sugar x3, Milk x2");
+
+        foreach (var requirement in TrustTakesTimeRules.HandoverItems)
+        {
+            Check(requirement.ConditionId.Length == 24 && requirement.ConditionId.All(Uri.IsHexDigit),
+                "handover condition id must be a 24-hex MongoId");
+            Check(requirement.TemplateId.Length == 24 && requirement.TemplateId.All(Uri.IsHexDigit),
+                "handover template id must be a 24-hex MongoId");
+            Check(requirement.RequiredCount > 0, "handover requirement must be positive");
+        }
+
+        foreach (var templateId in new[]
+                 {
+                     TrustTakesTimeRules.RoubleTemplateId, TrustTakesTimeRules.GrizzlyTemplateId,
+                     TrustTakesTimeRules.EtgChangeTemplateId, TrustTakesTimeRules.WaterTemplateId,
+                     TrustTakesTimeRules.SugarTemplateId, TrustTakesTimeRules.MilkTemplateId,
+                 })
+        {
+            Check(templateId.Length == 24 && templateId.All(Uri.IsHexDigit), $"template {templateId} must be a 24-hex MongoId");
+        }
+
+        Check(TrustTakesTimeRules.LocalId(2) == TrustTakesTimeRules.QuestId, "LocalId(2) must equal the quest id");
+        Check(TrustTakesTimeRules.LocalId(110) == "f1c057a1c7e14b679a0b0110", "LocalId must be deterministic across restarts");
+        Check(TrustTakesTimeRules.LocalId(110) == TrustTakesTimeRules.LocalId(110), "repeated LocalId calls must be identical");
+        var usedLocalIds = new[]
+        {
+            2, 100, 110, 111, 112, 113, 120, 121, 122, 123, 130, 131, 132, 133,
+            2010, 2020, 2030, 300, 301, 302, 310, 311, 320, 321, 330, 400, 410, 411, 420, 421,
+        }.Select(TrustTakesTimeRules.LocalId).ToList();
+        Check(usedLocalIds.Count == usedLocalIds.Distinct(StringComparer.OrdinalIgnoreCase).Count(),
+            "all quest 02 condition, counter and reward LocalIds must be unique");
+        Check(usedLocalIds.All(id => id.Length == 24 && id.All(Uri.IsHexDigit)),
+            "all LocalIds must be 24-hex MongoIds");
+        Check(usedLocalIds.Contains(TrustTakesTimeRules.QuestId), "LocalId set includes the stable quest id");
+        Check(!usedLocalIds.Contains(TrustTakesTimeRules.PrerequisiteQuestId), "LocalId set must not collide with First Contact");
+        foreach (var requirement in TrustTakesTimeRules.HandoverItems)
+        {
+            Check(usedLocalIds.Contains(requirement.ConditionId), $"LocalId set must include fixed handover id {requirement.ConditionId}");
+        }
+        Check(ThrowsArgumentOutOfRange(() => TrustTakesTimeRules.LocalId(-1)), "negative LocalId suffix must throw");
+        Check(ThrowsArgumentOutOfRange(() => TrustTakesTimeRules.LocalId(10000)), "five-digit LocalId suffix must throw");
+    }
+
+    private static void TestTrustTakesTimeQualification()
+    {
+        Check(TrustTakesTimeRules.IsSuccessfulExit(0), "SURVIVED must qualify");
+        Check(TrustTakesTimeRules.IsSuccessfulExit(3), "RUNNER (Run Through) must qualify");
+        Check(TrustTakesTimeRules.IsSuccessfulExit(5), "TRANSIT must qualify");
+        Check(!TrustTakesTimeRules.IsSuccessfulExit(1), "KILLED must not qualify");
+        Check(!TrustTakesTimeRules.IsSuccessfulExit(2), "MISSINGINACTION must not qualify");
+        Check(!TrustTakesTimeRules.IsSuccessfulExit(4), "LEFT must not qualify");
+        Check(!TrustTakesTimeRules.IsSuccessfulExit(null), "missing exit status must not qualify");
+
+        Check(TrustTakesTimeRules.IsCustoms("Customs"), "Customs must match");
+        Check(TrustTakesTimeRules.IsCustoms("customs"), "lowercase Customs must match");
+        Check(!TrustTakesTimeRules.IsCustoms("RezervBase"), "Reserve is not the supply location");
+        Check(!TrustTakesTimeRules.IsCustoms("Interchange"), "unrelated map must not qualify");
+        Check(!TrustTakesTimeRules.IsCustoms(null), "missing location must not qualify");
+        Check(TrustTakesTimeRules.IsReserve("RezervBase"), "Reserve match must reuse First Contact rules");
+        Check(!TrustTakesTimeRules.IsReserve("Customs"), "Customs is not Reserve");
+        Check(TrustTakesTimeRules.IsReserve("rezervbase"), "Reserve must match case-insensitively");
+
+        Check(TrustTakesTimeRules.IsActiveStatus(2), "Started must be active");
+        Check(TrustTakesTimeRules.IsActiveStatus(3), "AvailableForFinish must be active");
+        Check(!TrustTakesTimeRules.IsActiveStatus(0), "Locked must not be active");
+        Check(!TrustTakesTimeRules.IsActiveStatus(1), "AvailableForStart must not be active");
+        Check(!TrustTakesTimeRules.IsActiveStatus(4), "Success must not be active");
+        Check(!TrustTakesTimeRules.IsActiveStatus(5), "Fail must not be active");
+        Check(!TrustTakesTimeRules.IsActiveStatus(null), "missing quest state must not be active");
+
+        Check(!TrustTakesTimeRules.IsPrerequisiteSatisfied(null), "missing First Contact status must not unlock quest 02");
+        Check(!TrustTakesTimeRules.IsPrerequisiteSatisfied(0), "Locked First Contact must not unlock quest 02");
+        Check(!TrustTakesTimeRules.IsPrerequisiteSatisfied(2), "started First Contact must not unlock quest 02");
+        Check(!TrustTakesTimeRules.IsPrerequisiteSatisfied(3), "ready-to-finish First Contact must not unlock quest 02");
+        Check(!TrustTakesTimeRules.IsPrerequisiteSatisfied(5), "failed First Contact must not unlock quest 02");
+        Check(TrustTakesTimeRules.IsPrerequisiteSatisfied(4), "only successful First Contact unlocks quest 02");
+
+        foreach (var exit in new[] { 0, 3, 5 })
+        {
+            Check(TrustTakesTimeRules.ShouldCountQualifiedItems(false, exit, "Customs", true),
+                $"active quest, alive PMC, Customs, exit {exit} must count");
+            Check(TrustTakesTimeRules.ShouldCountQualifiedItems(false, exit, "customs", true),
+                $"customs location must match case-insensitively for exit {exit}");
+        }
+
+        Check(!TrustTakesTimeRules.ShouldCountQualifiedItems(true, 0, "Customs", true), "death must not count even with a success-shaped result");
+        Check(!TrustTakesTimeRules.ShouldCountQualifiedItems(false, 1, "Customs", true), "KILLED must not count");
+        Check(!TrustTakesTimeRules.ShouldCountQualifiedItems(false, 2, "Customs", true), "MISSINGINACTION must not count");
+        Check(!TrustTakesTimeRules.ShouldCountQualifiedItems(false, 4, "Customs", true), "LEFT must not count");
+        Check(!TrustTakesTimeRules.ShouldCountQualifiedItems(false, null, "Customs", true), "missing exit must not count");
+        Check(!TrustTakesTimeRules.ShouldCountQualifiedItems(false, 0, "RezervBase", true), "Reserve must not count supplies");
+        Check(!TrustTakesTimeRules.ShouldCountQualifiedItems(false, 0, null, true), "missing location must not count");
+        Check(!TrustTakesTimeRules.ShouldCountQualifiedItems(false, 0, "Customs", false), "inactive quest must not count");
+    }
+
+    private static void TestTrustTakesTimeDelta()
+    {
+        Check(TrustTakesTimeRules.QualifiedDelta(0, 0) == 0, "no items before or after gives zero");
+        Check(TrustTakesTimeRules.QualifiedDelta(2, 5) == 3, "newly acquired FiR quantity is the delta");
+        Check(TrustTakesTimeRules.QualifiedDelta(5, 5) == 0, "pre-existing FiR carried out alone gives zero");
+        Check(TrustTakesTimeRules.QualifiedDelta(5, 3) == 0, "losing pre-existing FiR gives zero");
+        Check(TrustTakesTimeRules.QualifiedDelta(0, 2) == 2, "stash-found FiR after raid counts by delta");
+        Check(TrustTakesTimeRules.QualifiedDelta(3, 4) == 1, "partial overlap counts only the increment");
+        Check(TrustTakesTimeRules.QualifiedDelta(-4, 3) == 3, "negative pre snapshot is clamped");
+        Check(TrustTakesTimeRules.QualifiedDelta(0, -2) == 0, "negative post snapshot gives zero");
+
+        Check(TrustTakesTimeRules.AccumulateQualified(0, 0, 2) == 2, "first raid adds delta");
+        Check(TrustTakesTimeRules.AccumulateQualified(2, 2, 5) == 5, "second raid adds only new delta");
+        Check(TrustTakesTimeRules.AccumulateQualified(5, 5, 5) == 5, "carrying the same items again adds nothing");
+        Check(TrustTakesTimeRules.AccumulateQualified(2, 5, 3) == 2, "losing items never decreases or adds");
+        Check(TrustTakesTimeRules.AccumulateQualified(-3, 0, 2) == 2, "negative accumulated count is clamped");
+        Check(TrustTakesTimeRules.AccumulateQualified(3, 1, 4) == 6, "repeated extraction adds the incremental FiR quantity");
+    }
+
+    private static void TestTrustTakesTimeHandover()
+    {
+        Check(TrustTakesTimeRules.TryGetHandoverRequirement("f1c057a1c7e14b679a0b2010", out var water), "Water condition must resolve");
+        Check(water.TemplateId == TrustTakesTimeRules.WaterTemplateId && water.RequiredCount == 3, "Water condition must require 3 Water");
+        Check(TrustTakesTimeRules.TryGetHandoverRequirement("F1C057A1C7E14B679A0B2020".ToLowerInvariant(), out var sugar), "condition lookup must ignore case");
+        Check(sugar.TemplateId == TrustTakesTimeRules.SugarTemplateId && sugar.RequiredCount == 3, "Sugar condition must require 3 Sugar");
+        Check(TrustTakesTimeRules.TryGetHandoverRequirement("f1c057a1c7e14b679a0b2030", out var milk), "Milk condition must resolve");
+        Check(milk.TemplateId == TrustTakesTimeRules.MilkTemplateId && milk.RequiredCount == 2, "Milk condition must require 2 Milk");
+        Check(!TrustTakesTimeRules.TryGetHandoverRequirement(null, out _), "null condition must not resolve");
+        Check(!TrustTakesTimeRules.TryGetHandoverRequirement("", out _), "blank condition must not resolve");
+        Check(!TrustTakesTimeRules.TryGetHandoverRequirement("f1c057a1c7e14b679a0b2011", out _), "unknown condition must not resolve");
+
+        Check(TrustTakesTimeRules.EvaluateHandover(false, TrustTakesTimeRules.WaterHandoverConditionId, true, 3, 3, 3)
+            == HandoverVerdict.NotTrustQuest, "other quests must be left to native code");
+        Check(TrustTakesTimeRules.EvaluateHandover(true, "unknown", true, 1, 3, 3)
+            == HandoverVerdict.UnknownCondition, "unknown condition must be rejected");
+        Check(TrustTakesTimeRules.EvaluateHandover(true, null, true, 1, 3, 3)
+            == HandoverVerdict.UnknownCondition, "missing condition must be rejected");
+        Check(TrustTakesTimeRules.EvaluateHandover(true, TrustTakesTimeRules.WaterHandoverConditionId, false, 1, 3, 3)
+            == HandoverVerdict.QuestNotActive, "inactive quest must reject handovers");
+        Check(TrustTakesTimeRules.EvaluateHandover(true, TrustTakesTimeRules.WaterHandoverConditionId, true, 0, 3, 3)
+            == HandoverVerdict.InvalidQuantity, "zero quantity must be rejected");
+        Check(TrustTakesTimeRules.EvaluateHandover(true, TrustTakesTimeRules.WaterHandoverConditionId, true, -1, 3, 3)
+            == HandoverVerdict.InvalidQuantity, "negative quantity must be rejected");
+        Check(TrustTakesTimeRules.EvaluateHandover(true, TrustTakesTimeRules.WaterHandoverConditionId, true, 4, 4, 4)
+            == HandoverVerdict.InvalidQuantity, "quantity above native condition value must be rejected");
+        Check(TrustTakesTimeRules.EvaluateHandover(true, TrustTakesTimeRules.WaterHandoverConditionId, true, 2, 1, 5)
+            == HandoverVerdict.MissingOrUnqualifiedItems, "non-FiR or missing inventory item must be rejected");
+        Check(TrustTakesTimeRules.EvaluateHandover(true, TrustTakesTimeRules.WaterHandoverConditionId, true, 1, 3, 0)
+            == HandoverVerdict.InsufficientQualifiedProvenance, "no qualified provenance must be rejected even with FiR items");
+        Check(TrustTakesTimeRules.EvaluateHandover(true, TrustTakesTimeRules.WaterHandoverConditionId, true, 3, 3, 2)
+            == HandoverVerdict.InsufficientQualifiedProvenance, "one short of cumulative provenance must be rejected");
+        Check(TrustTakesTimeRules.EvaluateHandover(true, TrustTakesTimeRules.WaterHandoverConditionId, true, 1, 3, 0)
+            == HandoverVerdict.InsufficientQualifiedProvenance, "partial handover without provenance must be rejected");
+        Check(TrustTakesTimeRules.EvaluateHandover(true, TrustTakesTimeRules.WaterHandoverConditionId, true, 3, 3, 3)
+            == HandoverVerdict.Allowed, "full Water handover at exact provenance boundary must be allowed");
+        Check(TrustTakesTimeRules.EvaluateHandover(true, TrustTakesTimeRules.WaterHandoverConditionId, true, 3, 5, 4)
+            == HandoverVerdict.Allowed, "full Water handover with provenance above required must be allowed");
+        Check(TrustTakesTimeRules.EvaluateHandover(true, TrustTakesTimeRules.WaterHandoverConditionId, true, 1, 3, 1)
+            == HandoverVerdict.Allowed, "partial Water handover within cumulative provenance must be allowed");
+        Check(TrustTakesTimeRules.EvaluateHandover(true, TrustTakesTimeRules.SugarHandoverConditionId, true, 3, 3, 3)
+            == HandoverVerdict.Allowed, "full Sugar handover at exact boundary must be allowed");
+        Check(TrustTakesTimeRules.EvaluateHandover(true, TrustTakesTimeRules.MilkHandoverConditionId, true, 2, 2, 2)
+            == HandoverVerdict.Allowed, "full Milk handover at exact boundary must be allowed");
+        Check(TrustTakesTimeRules.EvaluateHandover(true, TrustTakesTimeRules.MilkHandoverConditionId, true, 3, 3, 3)
+            == HandoverVerdict.InvalidQuantity, "Milk quantity above its own requirement must be rejected");
+
+        // Consumed-provenance accounting: cumulative qualified minus already handed must cover this request.
+        Check(TrustTakesTimeRules.EvaluateHandover(true, TrustTakesTimeRules.WaterHandoverConditionId, true, 1, 1, 2, 2)
+            == HandoverVerdict.InsufficientQualifiedProvenance,
+            "found 2 Water, already handed 2, third request for 1 must be rejected even with another FiR Water in inventory");
+        Check(TrustTakesTimeRules.EvaluateHandover(true, TrustTakesTimeRules.WaterHandoverConditionId, true, 2, 2, 3, 1)
+            == HandoverVerdict.Allowed,
+            "found 3 Water, already handed 1, requesting the remaining 2 must be allowed");
+        Check(TrustTakesTimeRules.EvaluateHandover(true, TrustTakesTimeRules.WaterHandoverConditionId, true, 1, 1, 2, 1)
+            == HandoverVerdict.Allowed, "found 2 Water, handed 1, requesting 1 more must be allowed");
+        Check(TrustTakesTimeRules.EvaluateHandover(true, TrustTakesTimeRules.WaterHandoverConditionId, true, 2, 2, 2, 1)
+            == HandoverVerdict.InsufficientQualifiedProvenance, "found 2 Water, handed 1, requesting 2 must be rejected");
+        Check(TrustTakesTimeRules.EvaluateHandover(true, TrustTakesTimeRules.WaterHandoverConditionId, true, 1, 1, 3, 3)
+            == HandoverVerdict.InvalidQuantity, "fully handed Water must reject any further request");
+        Check(TrustTakesTimeRules.EvaluateHandover(true, TrustTakesTimeRules.WaterHandoverConditionId, true, 1, 1, 4, 3)
+            == HandoverVerdict.InvalidQuantity, "fully handed Water must reject even with extra provenance");
+        Check(TrustTakesTimeRules.EvaluateHandover(true, TrustTakesTimeRules.WaterHandoverConditionId, true, 1, 1, 4, 2)
+            == HandoverVerdict.Allowed, "found 4 Water, handed 2, requesting the final 1 must be allowed");
+        Check(TrustTakesTimeRules.EvaluateHandover(true, TrustTakesTimeRules.WaterHandoverConditionId, true, 2, 2, 4, 2)
+            == HandoverVerdict.InvalidQuantity, "request exceeding remaining native quantity must be rejected");
+        Check(TrustTakesTimeRules.EvaluateHandover(true, TrustTakesTimeRules.WaterHandoverConditionId, true, 3, 3, 5, 1)
+            == HandoverVerdict.InvalidQuantity, "already handed plus requested must not exceed the requirement");
+        Check(TrustTakesTimeRules.EvaluateHandover(true, TrustTakesTimeRules.WaterHandoverConditionId, true, 1, 1, 6, 4)
+            == HandoverVerdict.AlreadyHandedExceedsTarget, "already handed above target must be rejected");
+        Check(TrustTakesTimeRules.EvaluateHandover(true, TrustTakesTimeRules.WaterHandoverConditionId, true, 1, 1, 2, -1)
+            == HandoverVerdict.InvalidQuantity, "negative already handed count must be rejected");
+        Check(TrustTakesTimeRules.EvaluateHandover(true, TrustTakesTimeRules.WaterHandoverConditionId, true, 3, 3, 3, 0)
+            == HandoverVerdict.Allowed, "no prior handovers at exact boundary must still be allowed");
+        Check(TrustTakesTimeRules.EvaluateHandover(true, TrustTakesTimeRules.WaterHandoverConditionId, true, 1, 0, 3, 0)
+            == HandoverVerdict.MissingOrUnqualifiedItems, "provenance does not excuse missing or non-FiR inventory");
+        Check(TrustTakesTimeRules.EvaluateHandover(true, TrustTakesTimeRules.SugarHandoverConditionId, true, 1, 1, 3, 2)
+            == HandoverVerdict.Allowed, "Sugar found 3, handed 2, requesting final 1 must be allowed");
+        Check(TrustTakesTimeRules.EvaluateHandover(true, TrustTakesTimeRules.SugarHandoverConditionId, true, 1, 1, 2, 2)
+            == HandoverVerdict.InsufficientQualifiedProvenance, "Sugar found 2, handed 2 must reject another request");
+        Check(TrustTakesTimeRules.EvaluateHandover(true, TrustTakesTimeRules.MilkHandoverConditionId, true, 1, 1, 2, 1)
+            == HandoverVerdict.Allowed, "Milk found 2, handed 1, requesting final 1 must be allowed");
+        Check(TrustTakesTimeRules.EvaluateHandover(true, TrustTakesTimeRules.MilkHandoverConditionId, true, 1, 1, 2, 2)
+            == HandoverVerdict.InvalidQuantity, "Milk found 2, handed 2 must reject another request");
+        Check(TrustTakesTimeRules.EvaluateHandover(true, TrustTakesTimeRules.MilkHandoverConditionId, true, 1, 1, 3, 2)
+            == HandoverVerdict.InvalidQuantity, "Milk fully handed must reject even with extra provenance");
+        Check(TrustTakesTimeRules.EvaluateHandover(true, TrustTakesTimeRules.MilkHandoverConditionId, true, 1, 1, 3, 3)
+            == HandoverVerdict.AlreadyHandedExceedsTarget, "Milk handed above its requirement must be rejected");
+    }
+
+    private static bool ThrowsArgumentOutOfRange(Action action)
+    {
+        try
+        {
+            action();
+            return false;
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            return true;
+        }
     }
 
     private sealed class FakeAncestry : ITemplateAncestry

@@ -1,8 +1,8 @@
 # SPT-Otherworld-Homecoming
 
-> SPT 4.1.6 双端模组。仓库已由 `SPT-AllItemsTrader` 更名为 `SPT-Otherworld-Homecoming`；`main` 上可运行的基线仍是 **Furina-Trader** 的「四位商人与全钥匙 SICC」。`feat/first-contact` 分支已加入首版主线任务《初次联系》与芙宁娜解锁，并将原凯伊记录的游戏内显示资料迁移为陈千语 (Chen Qianyu)；离线构建与规则测试通过。较早的构建已部署到本机游戏目录供新档实测；2026-12-21 后续修订取消了《初次联系》的完成解锁奖励（完成后不再解锁任何新商人），该修订尚未重新部署，也尚未合入 `main`，游戏内行为仍待用户确认。
+> SPT 4.1.6 双端模组。仓库已由 `SPT-AllItemsTrader` 更名为 `SPT-Otherworld-Homecoming`；`main` 上可运行的基线仍是 **Furina-Trader** 的「四位商人与全钥匙 SICC」。`feat/first-contact` 已提交并推送首版主线任务《初次联系》、芙宁娜解锁及原凯伊记录的陈千语 (Chen Qianyu) 显示资料迁移；其最新修订取消了《初次联系》的完成解锁奖励（完成后不再解锁任何新商人）。新分支 `feat/trust-takes-time` 在其之上加入主线任务 02《信任是需要时间的-01》初版并已提交、推送：离线构建与规则测试通过，**尚未部署、未合入 `main`、未实机验证**；陈千语的显示资料沿用已有迁移。较早的 first-contact 构建曾部署到本机游戏目录供新档试测，取消完成解锁后的修订与任务 02 均尚未重新部署。
 >
-> **开发中公告**：首版主线任务与芙宁娜解锁流程，以及陈千语的游戏内显示名、简介和头像迁移已在 `feat/first-contact` 分支实现。较早的构建已部署供测试；最新修订移除了《初次联系》的完成解锁奖励，仅通过离线验证、尚未重新部署。这些内容尚未进入 `main`，也尚未实机验证。详见下方「开发状态（未完工）」与「主线任务《初次联系》」。
+> **开发中公告**：`feat/first-contact` 已提交并推送首版《初次联系》、芙宁娜解锁，以及陈千语的游戏内显示名、简介和头像迁移；最新修订移除了《初次联系》的完成解锁奖励。`feat/trust-takes-time` 在其之上实现首版主线任务 02《信任是需要时间的-01》，已通过离线验证并提交、推送到该分支，尚未部署、合入 `main` 或实机验证。详见下方「开发状态（未完工）」「主线任务《初次联系》」与「主线任务《信任是需要时间的-01》」。
 
 [English README](README.en.md) · [GitHub 仓库](https://github.com/WS-CatGirl/SPT-Otherworld-Homecoming) · [MIT License](LICENSE) · [第三方声明](THIRD_PARTY_NOTICES.md) · 作者：WS-CatGirl（路边一只萝莉控芙芙）
 
@@ -10,11 +10,11 @@
 
 ## 开发状态（未完工）
 
-> **以下新方向尚未合入当前 `main`，也没有对应的已发布构建。** 首版《初次联系》任务、芙宁娜解锁，以及原凯伊记录的陈千语显示资料迁移已在 `feat/first-contact` 分支实现；离线构建与规则测试通过，较早的构建已按用户授权备份后部署到本机游戏目录供新档实测，开发者没有启动游戏或服务端。最新修订取消了《初次联系》的完成解锁奖励，只完成离线验证、尚未重新部署；完成该任务不再解锁任何新商人。其余世界观、其他角色调整与后续任务仍在准备中，本节与下一节说明当前分支行为，不代表已交付到 `main` 的功能。
+> **以下新方向尚未合入当前 `main`，也没有对应的已发布构建。** `feat/first-contact` 已提交并推送首版《初次联系》、芙宁娜解锁及原凯伊记录的陈千语显示资料迁移；最新修订取消了《初次联系》的完成解锁奖励，完成该任务不再解锁新商人。`feat/trust-takes-time` 在其之上加入主线任务 02《信任是需要时间的-01》初版并已提交、推送，离线构建与规则测试通过，**尚未部署、尚未合入 `main`、尚未实机验证**。较早的 first-contact 构建曾按用户授权备份后部署到本机游戏目录供新档实测，开发者没有启动游戏或服务端；后续修订与任务 02 均未重新部署。其余世界观、其他角色调整与后续任务仍在准备中，本节与下一节说明分支当前状态，不代表已交付到 `main` 的功能。
 
 - **更名范围**：目前更新的是仓库名称与文档；模组运行名、安装目录、GUID、程序集/命名空间和商人 ID 仍沿用 `Furina-Trader` 系列标识，下方安装路径因此继续有效。源码示例中的本地工作目录已更新为新仓库名。
 - **世界观背景与角色替换**：故事围绕四位角色来到塔科夫、各自寻找归乡之路展开。现有凯伊记录的游戏内显示名、简介与头像已迁移为陈千语 (Chen Qianyu)：她来自终末地，早已与洛茜、刻俄柏相识，如今在这里经营弹药生意并寻找带大家回家的路。商人 ID（`60cbe772fe891e0c2ad159c7`）、数据键与文件名（如 `kei`、`kei.jpg`）以及配置结构保持不变。计划解锁顺序为芙宁娜 → 陈千语 → 洛茜 → 刻俄柏；其他三位商人的名称、背景与头像是否调整仍待后续确认。
-- **任务与解锁**：首版已实现中英文主线任务《初次联系》与「新档四位商人锁定 → 击杀储备站格鲁哈尔并成功撤离后解锁芙宁娜 → 完成任务仅发放奖励，不解锁新商人」的流程，细节见下一节；其余主线与个人委托，以及陈千语、洛茜与刻俄柏的后续解锁途径均尚未实现。`main` 基线仍保持四位商人初始解锁、没有任务。
+- **任务与解锁**：`feat/first-contact` 已实现《初次联系》与「新档四位商人锁定 → 击杀储备站格鲁哈尔并成功撤离后解锁芙宁娜 → 完成任务仅发放奖励，不解锁新商人」。`feat/trust-takes-time` 进一步加入《信任是需要时间的-01》：通关《初次联系》后可接取，在海关带出指定 FiR 物资并在储备站用枪械累计击杀，首次完成时通过原生 `TraderUnlock` 解锁陈千语记录（数据键仍为 `kei`）。其余主线与个人委托，以及洛茜与刻俄柏的后续解锁途径尚未实现；`main` 基线仍是四位商人初始解锁、没有任务。
 - **存档与现有功能**：剧情与解锁功能仅面向新存档，不迁移也不保证旧存档兼容（旧档里四位商人的 `Unlocked` 已是 `true`，不会被重新锁定）。现有的全物品目录、全钥匙 SICC、回购与跳蚤市场行为不变。
 
 以下为当前已实现的基线功能说明，验证记录见 [验证与验收](docs/verification.md)。
@@ -31,7 +31,7 @@
 | 刻俄柏 (Ceobo) | `964f0c4187f5d341b97fe368` | 其余所有可用根商品（护甲/头盔、容器、医疗、食物、杂物、手雷等） | 1645 | 2257 |
 | **合计** | | | **4470** | **6341** |
 
-- 四位商人均常驻藏身处，使用卢布结算，初始即满足四级忠诚的全部条件；`main` 基线没有任务、对话或语音内容，`feat/first-contact` 分支为芙宁娜新增《初次联系》并完成陈千语显示资料迁移（见上文及下节），对话与语音仍未实现。默认无限库存，刷新间隔沿用 SPT 启动时读取的全局 `TraderConfig.UpdateTimeDefault`（基准 3600 秒，非正或读不到时回退 3600 秒），四位商人各自写入 `UpdateTime` 条目；四位商人均已注册为跳蚤市场卖家，名下全部交易商报价会由 SPT 一并生成到跳蚤市场。详见 [刷新计时与兼容性](docs/compatibility.md#刷新计时与兼容性) 与 [跳蚤市场卖家与前置条件](docs/compatibility.md#跳蚤市场卖家与前置条件)。
+- 四位商人均常驻藏身处，使用卢布结算，初始即满足四级忠诚的全部条件；`main` 基线没有任务、对话或语音内容。`feat/first-contact` 为芙宁娜新增《初次联系》并完成陈千语显示资料迁移，`feat/trust-takes-time` 加入《信任是需要时间的-01》；对话与语音仍未实现。默认无限库存，刷新间隔沿用 SPT 启动时读取的全局 `TraderConfig.UpdateTimeDefault`（基准 3600 秒，非正或读不到时回退 3600 秒），四位商人各自写入 `UpdateTime` 条目；四位商人均已注册为跳蚤市场卖家，名下全部交易商报价会由 SPT 一并生成到跳蚤市场。详见 [刷新计时与兼容性](docs/compatibility.md#刷新计时与兼容性) 与 [跳蚤市场卖家与前置条件](docs/compatibility.md#跳蚤市场卖家与前置条件)。
 - 商人显示名在游戏与文档中统一为「中文名 (English)」；`ch` 语言使用中文简介，其余语言使用英文简介。芙宁娜与陈千语已使用叙事简介，洛茜与刻俄柏仍为类别占位介绍。陈千语沿用既有内部枚举 `TraderKind.Kei`、数据键 `kei` 与头像文件名 `kei.jpg`，仅公开显示资料与头像内容已迁移。
 - 商品归类按实际模板父链判断（整枪/预设以根物品的父链为准）：见下表。归类只决定由哪位商人出售，不改变价格与子物品。
 
@@ -80,6 +80,19 @@
 - **降级约定**：两个 Harmony 后缀补丁（`QuestHelper.GetClientQuests` 与 `LocationLifecycleService.HandlePostRaidPmc`）安装前都会校验目标方法签名；任一失败只写 warning 并跳过 First Contact，不阻断商人与报价加载；任务模板 ID 冲突或扫描不到枪械时也只告警不注册。
 - **迁移警告**：旧存档不迁移、不保证兼容。旧档中四位商人的 `TradersInfo.Unlocked` 已是 `true`，升级后不会重新锁定，任务可能开局即可见可接；请用**新存档**体验该分支，并保留原存档备份。
 
+## 主线任务《信任是需要时间的-01》 / Trust Takes Time - 01（`feat/trust-takes-time` 分支）
+
+> 状态：首版实现与离线验证完成，已提交并推送到 `feat/trust-takes-time`，**尚未合入 `main`、未部署、未在游戏内验证**。规格与已确认口径见 [主线任务 02 规格](docs/design/trust-takes-time.md)，实机验收步骤见 [验证与验收](docs/verification.md)。
+
+- **前置与叙事**：芙宁娜发布的第二段主线；玩家需已完成《初次联系》（原生 `Quest` 前置条件，`Success`）。玩家需主动接取，不自动接取。芙宁娜仍需要玩家展示诚意，但已经愿意开始考虑依靠玩家；她察觉暗处似乎有人在观察，却不知道是谁。观察者不在本任务登场，也不揭晓身份。
+- **目标一：海关物资**：接取后，在**海关**亲自找到并带出 FiR（战局中找到）的 **0.6L 瓶装水 ×3、一包糖 ×3、炼乳罐头 ×2**，可跨多个海关战局累计并分批交付。购买来的、接取前已有的或非 FiR 的物品不计入来源进度。来源按成功海关撤离后的 FiR 净增量统计：若带入已有 FiR 物资却没有带回，同时找到同数量的新物资，该次可能少计，但不会多计。
+- **目标二：储备站击杀**：接取后，仅在**储备站（RezervBase）**使用任意带 `WeapClass` 的枪械累计击杀 **20 名 Scav、15 名 PMC、2 次 Glukhar**；其他地图、其他武器、接取前的击杀不计。任务的中英文文本都使用英文 Boss 名 `Glukhar`，对应到储备站的 `bossGluhar`。
+- **首次奖励**：**300,000 卢布、4,000 经验、芙宁娜声望 +0.03、Grizzly 急救包 ×2、eTG-change 再生兴奋剂 ×2**，并含原生 `TraderUnlock` 奖励，首次完成时解锁陈千语记录（`60cbe772fe891e0c2ad159c7`，后续显示资料为陈千语）。《初次联系》自身的完成奖励没有 `TraderUnlock`，不会提前解锁陈千语。
+- **原生计数与本地化**：击杀使用原生 `CounterCreator → Elimination → Kills`，每类目标都带 `Location=RezervBase` 与 Scav/PMC/Glukhar 对应过滤；任务与条件 ID 固定为确定性 24 位十六进制，重启与重载后保持稳定。任务名、描述、备注及原生任务面板提示提供中文与英文，不新增独立对话界面或语音。
+- **来源侧车**：原生手交本身不校验 FiR 与地图来源，因此三个 `HandoverItem` 条件设有 `OnlyFoundInRaid=true`，并由 `QuestController.HandoverQuest` 的前缀守卫检查模板、数量、`SpawnedInSession` 与累计合格数量。合格 FiR 数量按角色记录在 `SPT_Runtime\user\profileData\<profileId>\furina-trader-trust-takes-time.json`；这是新增的、与玩家 `profile` 分离的模组侧车数据，不修改 `items.json` 或全局配置，也不跨存档共用。卸载模组不会自动删除侧车文件，见下方安装/卸载说明。
+- **降级约定**：任务可见性（`QuestHelper.GetClientQuests` 后缀）、手交守卫（`QuestController.HandoverQuest` 前缀）与战局来源记录（`LocationLifecycleService.HandlePostRaidPmc` 前缀/后缀）分别校验目标签名；任一不可用时只写 warning 并跳过任务 02，不阻断《初次联系》、四位商人、全钥匙 SICC、回购与跳蚤市场。运行时异常只告警，不接管原生结算。
+- **游戏内验证范围**：开发者没有启动游戏或服务端，全部运行时行为待你本人实机确认，尤其是储备站击杀计数、`Glukhar` 枪械过滤与 Scav/PMC 目标口径、FiR 来源追踪、分批手交、重载后进度与奖励只发一次。
+
 ## 文档
 
 | 文档 | 内容 |
@@ -88,6 +101,7 @@
 | [兼容性](docs/compatibility.md) | 模组加载时机与实时扫描边界、跳蚤市场卖家与前置条件、刷新计时与 SVM/UpdateTime、Harmony 补丁降级、模组共存 |
 | [验证与验收](docs/verification.md) | 已完成的离线检查、自动化测试、尚未验证项、游戏内验收清单 |
 | [主线任务《初次联系》规格](docs/design/first-contact.md) | 首版任务的文案、目标口径、触发与奖励规则、实现核对项与当前状态 |
+| [主线任务 02 规格](docs/design/trust-takes-time.md) | 《信任是需要时间的-01》的已确认文案、目标口径、奖励、来源侧车、实现核对与当前状态（中文） |
 
 英文文档位于 [`docs/en/`](docs/en/)：[Configuration and pricing rules](docs/en/configuration.md) · [Compatibility](docs/en/compatibility.md) · [Verification and acceptance](docs/en/verification.md)。
 
@@ -136,7 +150,7 @@
 ### 卸载
 
 - 删除 `SPT_Runtime\user\mods\Furina-Trader\` 与 `BepInEx\plugins\Furina-Trader\` 两个目录即可。
-- 本模组不修改 `items.json`、玩家 profile 或全局配置文件；不写入持久化数据。若曾改动 `Data\config.jsonc`，随模组目录一起移除即可。
+- 本模组不修改 `items.json`、玩家 profile 或全局配置文件。基础商人与《初次联系》不写独立数据；任务 02 的合格物资来源数量另存于 `SPT_Runtime\user\profileData\<profileId>\furina-trader-trust-takes-time.json`（每位角色一份）。卸载模组不会自动删除该侧车文件，可在备份后手动清理。若曾改动 `Data\config.jsonc`，随模组目录一起移除即可。
 
 ## 从源码构建
 
@@ -151,7 +165,7 @@ dotnet run --project .\tests\FurinaTrader.Tests\FurinaTrader.Tests.csproj -c Rel
 
 - 服务端默认 `SptDir=E:\Escape From Takov\SPT_Runtime`；客户端默认 `GameDir=E:\Escape From Takov`。可用 `-p:SptDir=...` / `-p:GameDir=...` 覆盖。
 - 构建输出统一到 `bin\Release\`（`AppendTargetFrameworkToOutputPath=false`），其中包含两个模组 DLL、符号文件与服务端 `Data\`。`bin/`、`obj/` 均被 `.gitignore` 忽略。
-- 自动化测试位于 `tests\FurinaTrader.Tests`，覆盖配置解析与 `enable_mode_items` 绑定、定价回退、四类商人归类、`catalog.json` 拓扑完整性、241 把钥匙唯一性、SICC 回滚条件，以及 First Contact 触发边界与目标/奖励规则；测试结果与离线核对记录见 [验证与验收](docs/verification.md)。
+- 自动化测试位于 `tests\FurinaTrader.Tests`，覆盖配置解析与 `enable_mode_items` 绑定、定价回退、四类商人归类、`catalog.json` 拓扑完整性、241 把钥匙唯一性、SICC 回滚条件、First Contact 触发边界与目标/奖励规则，以及 Trust Takes Time 的确定性 ID、前置/可见性规则、两类目标口径、手交来源校验与负例；测试结果与离线核对记录见 [验证与验收](docs/verification.md)。
 - 重新生成基准数据（只有在本机 4.1.6 基准 `items.json` / `prices.json` / `handbook.json` / `globals.json` 存在时）：
 
   ```powershell

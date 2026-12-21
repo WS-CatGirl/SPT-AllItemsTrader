@@ -39,6 +39,7 @@ public sealed class ModEntry : IOnLoad
     private readonly TraderRegistrar _traderRegistrar;
     private readonly PricePatchInstaller _pricePatchInstaller;
     private readonly FirstContactService _firstContactService;
+    private readonly TrustTakesTimeService _trustTakesTimeService;
 
     public ModEntry(
         ISptLogger<ModEntry> logger,
@@ -54,7 +55,8 @@ public sealed class ModEntry : IOnLoad
         PresetHelper presetHelper,
         RagfairConfig ragfairConfig,
         TraderHelper traderHelper,
-        ProfileHelper profileHelper)
+        ProfileHelper profileHelper,
+        EventOutputHolder eventOutputHolder)
     {
         _logger = logger;
         _templateTable = templateTable;
@@ -80,6 +82,13 @@ public sealed class ModEntry : IOnLoad
             templateTable,
             traderHelper,
             profileHelper);
+        _trustTakesTimeService = new TrustTakesTimeService(
+            logger,
+            templateTable,
+            traderHelper,
+            profileHelper,
+            eventOutputHolder,
+            httpResponseUtil);
     }
 
     public Task OnLoadAsync(CancellationToken cancellationToken)
@@ -181,7 +190,26 @@ public sealed class ModEntry : IOnLoad
             return;
         }
 
-        _firstContactService.Register();
+        if (!_firstContactService.Register())
+        {
+            _logger.Warning(
+                "[Furina-Trader] First Contact was not registered; Trust Takes Time - 01 is skipped for this run.",
+                null);
+            return;
+        }
+
+        // Quest 02 depends on its own visibility, handover-provenance and raid
+        // provenance patches. Install them fail-soft; if any target is missing
+        // or incompatible, do not register quest 02 and keep everything else.
+        if (!ServerPatchManager.InstallTrustTakesTimePatches(_trustTakesTimeService, _logger))
+        {
+            _logger.Warning(
+                "[Furina-Trader] Trust Takes Time - 01 feature disabled for this run; First Contact and traders remain available.",
+                null);
+            return;
+        }
+
+        _trustTakesTimeService.Register();
     }
 
     /// <summary>

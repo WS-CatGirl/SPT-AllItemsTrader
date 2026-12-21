@@ -18,6 +18,7 @@
     <Compile Include="../../Server/TraderRouting.cs" Link="Server/TraderRouting.cs" />
     <Compile Include="../../Server/SiccRules.cs" Link="Server/SiccRules.cs" />
     <Compile Include="../../Server/FirstContactRules.cs" Link="Server/FirstContactRules.cs" />
+    <Compile Include="../../Server/TrustTakesTimeRules.cs" Link="Server/TrustTakesTimeRules.cs" />
   </ItemGroup>
 
   <ItemGroup>

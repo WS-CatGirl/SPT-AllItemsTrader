@@ -9,6 +9,7 @@ using SPTarkov.Server.Core.Models.Eft.Inventory;
 using SPTarkov.Server.Core.Models.Eft.ItemEvent;
 using SPTarkov.Server.Core.Models.Eft.Match;
 using SPTarkov.Server.Core.Models.Eft.Profile;
+using SPTarkov.Server.Core.Models.Eft.Quests;
 using SPTarkov.Server.Core.Services.InRaid;
 
 namespace FurinaTrader.Server;
@@ -142,5 +143,94 @@ internal static class ServerPatchManager
                 ex);
             return new PatchInstallResult(FirstContactTriggerName, false, targetName, ex.Message);
         }
+    }
+
+    /// <summary>
+    /// Installs every patch required by quest "Trust Takes Time - 01" fail-soft.
+    /// If any target is missing or rejects the patch, returns false so the quest
+    /// is not registered; First Contact and the four traders keep working.
+    /// </summary>
+    public static bool InstallTrustTakesTimePatches(
+        TrustTakesTimeService service,
+        ISptLogger<ModEntry> logger)
+    {
+        var allInstalled = true;
+
+        try
+        {
+            var target = PatchDiagnostics.RequireMethod(
+                typeof(QuestHelper),
+                nameof(QuestHelper.GetClientQuests),
+                new[] { typeof(MongoId) });
+            TrustTakesTimeVisibilityPatch.Install(service, target);
+            logger.Info(
+                $"[Furina-Trader] trust-takes-time visibility patch installed: {PatchDiagnostics.Describe(target)}",
+                null);
+        }
+        catch (Exception ex)
+        {
+            allInstalled = false;
+            logger.Warning(
+                "[Furina-Trader] trust-takes-time visibility patch unavailable; quest 02 will not be registered. "
+                + $"Target=QuestHelper.GetClientQuests. Reason={ex.Message}",
+                ex);
+        }
+
+        try
+        {
+            var target = PatchDiagnostics.RequireMethod(
+                typeof(QuestController),
+                "HandoverQuest",
+                new[]
+                {
+                    typeof(PmcData),
+                    typeof(HandoverQuestRequestData),
+                    typeof(MongoId),
+                });
+            TrustTakesTimeHandoverPatch.Install(service, target);
+            logger.Info(
+                $"[Furina-Trader] trust-takes-time handover guard installed: {PatchDiagnostics.Describe(target)}",
+                null);
+        }
+        catch (Exception ex)
+        {
+            allInstalled = false;
+            logger.Warning(
+                "[Furina-Trader] trust-takes-time handover guard unavailable; quest 02 will not be registered. "
+                + $"Target=QuestController.HandoverQuest. Reason={ex.Message}",
+                ex);
+        }
+
+        try
+        {
+            var target = PatchDiagnostics.RequireMethod(
+                typeof(LocationLifecycleService),
+                "HandlePostRaidPmc",
+                new[]
+                {
+                    typeof(MongoId),
+                    typeof(SptProfile),
+                    typeof(PmcData),
+                    typeof(bool),
+                    typeof(bool),
+                    typeof(bool),
+                    typeof(EndLocalRaidRequestData),
+                    typeof(string),
+                });
+            TrustTakesTimeRaidPatch.Install(service, target);
+            logger.Info(
+                $"[Furina-Trader] trust-takes-time raid provenance patch installed: {PatchDiagnostics.Describe(target)}",
+                null);
+        }
+        catch (Exception ex)
+        {
+            allInstalled = false;
+            logger.Warning(
+                "[Furina-Trader] trust-takes-time raid provenance patch unavailable; quest 02 will not be registered. "
+                + $"Target=LocationLifecycleService.HandlePostRaidPmc. Reason={ex.Message}",
+                ex);
+        }
+
+        return allInstalled;
     }
 }

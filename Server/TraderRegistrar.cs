@@ -90,6 +90,8 @@ internal sealed class TraderRegistrar
                 data[$"{firstContactId} changeQuestMessageText"] = FirstContactTexts.Change(language);
                 data[$"{firstContactId} failMessageText"] = FirstContactTexts.Fail(language);
 
+                TrustTakesTimeTexts.Apply(data, language);
+
                 return data;
             });
         }
