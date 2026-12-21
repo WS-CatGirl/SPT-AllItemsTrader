@@ -166,6 +166,7 @@ dotnet run --project .\tests\FurinaTrader.Tests\FurinaTrader.Tests.csproj -c Rel
 - **双模式目录（基准快照与启动时实时扫描）**：灵感来自 Blueheads AIOTrader 在启动时从实时模板表生成报价的做法；本项目的基准快照模式、实时扫描时机、定价回退与配置校验为独立实现，不复用其 DLL、代码或数据文件。
 - **开发 SPT 4.1.6 自定义商人注册时**：参考了 @bluehead24（bluehead）的 AIOTrader-For-SPT 中自定义商人的接口用法与数据格式（`TradersTable`、`TraderConfig`、`ImageRouter`、`LocaleTable` 的 transformer、`TraderBase` 与报价表字段）；本项目的注册、本地化与报价生成逻辑为独立实现，不依赖它的 DLL 或安装目录。
 - **跳蚤市场卖家注册（本轮新增）**：参考了 @bluehead24（bluehead）的 [AIOTrader-For-SPT](https://github.com/bluehead24/AIOTrader-For-SPT) 中 `AddCustomTraderHelper.RegisterCustomTrader` 把自定义商人 ID 加入 `RagfairConfig.Traders` 的做法，使 SPT 原版跳蚤市场为自定义商人生成报价；本项目在 `Server\TraderRegistrar.cs` 独立实现，未复制其源代码或资源。
+- **开发《初次联系》的原生任务模板与本地化时**：参考了 **@LycorisOni 的 [Lotus4.0](https://github.com/LycorisOni/Lotus4.0)**（作者 LunnayalunaLotus）。我们查看了其 `db/CustomQuests/6747208ef022cbbfc65c41bf/Quests/Lotus_quests.json` 中 `CounterCreator` → `Elimination` → `Kills` 的条件与武器筛选写法、`AvailableForStart` / `AvailableForFinish` 条件分组，以及 `Item` 奖励的 `items` 与 `upd.StackObjectsCount` 结构；并参考了 `Locales/en.json` 的 `{questId} name` / `{questId} description` 本地化键写法。`Lotus.cs` 与 `TraderHelper.cs` 仅作自定义商人接口的对照阅读。本项目的任务模板、条件、奖励、解锁与文本由 `Server/FirstContactService.cs` 与 `Server/FirstContactTexts.cs` 独立实现，运行时不依赖 Lotus4.0、旧版 SPT 或 WTT-CommonLib，未复制其源代码、数据表、任务文案或图片。原项目采用 MIT License（Copyright (c) 2026 LycorisOni），许可证原文见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
 ### 其他参考来源
 
