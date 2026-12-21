@@ -83,7 +83,7 @@ internal sealed class FirstContactService
         Registered = true;
         _logger.Info(
             $"[Furina-Trader] Registered First Contact ({QuestId}): trader=Furina, firearm templates={firearms.Count}, "
-            + "success reward includes a one-way TraderUnlock for the existing Kei trader record.",
+            + "success reward includes a one-way TraderUnlock for Chen Qianyu's existing trader record (technical key kei).",
             null);
         return true;
     }

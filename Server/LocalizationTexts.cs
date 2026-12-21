@@ -27,8 +27,8 @@ internal static class LocalizationTexts
                 ? "突然来到塔科夫的枫丹明星。她谁也不认识，却仍习惯把求助说成一场优雅的试演。完成《初次联系》后，她愿意与你谈下一幕的合作。"
                 : "A star from Fontaine who suddenly arrived in Tarkov. She knows no one here, yet still wraps her need for help in an elegant trial. Complete \"First Contact\" and she will speak with you about the next act.",
             TraderKind.Kei => chinese
-                ? "弹药商人：出售全部子弹类弹药以及弹药盒/弹药包。"
-                : "Ammunition trader: all bullet-type ammunition plus ammo boxes and ammo packs.",
+                ? "来自终末地的战士，性格爽朗而可靠。她早已与洛茜、刻俄柏相识，却在某个无法解释的时刻一同跌入塔科夫。如今她在这里经营弹药生意，用换来的卢布维持生计，也一直在寻找带大家回家的路。"
+                : "A warrior from Endfield, forthright and dependable. She already knew Rossi and Ceobo before an unexplainable moment brought them all to Tarkov. She now runs an ammunition business here, living on the roubles it brings in while searching for a way to bring everyone home.",
             TraderKind.Ceobo => chinese
                 ? "杂物商人：出售其余所有未归入其他商人的可用物品。"
                 : "Miscellaneous trader: every other available item not covered by the other traders.",

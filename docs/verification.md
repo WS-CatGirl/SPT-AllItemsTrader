@@ -18,7 +18,7 @@
   - 4113 个原本可完整定价的根商品含 5979 条记录；全部 4469 个根商品含 6340 条记录；354 个单根候选和 5 个复合预设子件节点缺价（应用 `fallbackPrice` 后全部 4469 个根、6340 条记录可上架，加 SICC 后共 4470 个根商品、6341 条物品记录）；
   - 7 个护甲根补入的 20 个锁定插板子件与 213 个弹药包补入的 213 个弹药子件（共 233 个节点）全部有基准价，父索引与槽位正确；
   - 241 把钥匙无重复且与 Key 类后代集合一致；自定义 SICC 模板 ID、四位商人 ID 与基准数据无冲突；四个商人 ID 唯一；
-  - 按父链归类后，基准根报价 / 物品记录分别为：洛茜 243 / 243、芙宁娜 2169 / 3215、凯伊 413 / 626、刻俄柏 1645 / 2257。
+  - 按父链归类后，基准根报价 / 物品记录分别为：洛茜 243 / 243、芙宁娜 2169 / 3215、陈千语（技术键 `kei`）413 / 626、刻俄柏 1645 / 2257。
 - 使用构建出的 `FurinaTrader.Server.dll` 离线调用 `JsonSerializer.Deserialize<ModConfig>`：仓库随包 `config.jsonc` 解析为 `enable_mode_items=False`；本机安装目录中已改为 `true` 的配置解析为 `enable_mode_items=True`。这验证了 `[JsonPropertyName("enable_mode_items")]` 的修复（旧代码没有该 attribute，导致该字段从未绑定，日志仍会打印 false）。
 - 客户端 IL 核对：`TradingGridView.ApplyFilter` 在调用 `ItemSorter.Sort(IEnumerable<Item>)` 后紧接 `stloc.0`；Transpiler 在调用后插入的 `PinSiccFirst(List<Item>)` 调用保持栈平衡。旧的 `TraderDealScreen.PrepareTraderGrid` Postfix 即使改变了该方法的返回值，也会被 `ApplyFilter` 里的二次 `ItemSorter.Sort` 覆盖，因此已改为在 `ApplyFilter` 内固定。
 - **回购覆盖（本轮新增）**：对基准目录逐节点验证，加入 `CompoundItem` 与 `Flyer` 后，4469 个根报价的全部节点均命中四位商人的 `items_buy.category`（此前 4304 / 4469）；自定义全钥匙 SICC 的父链 `RandomLootContainer → SearchableItem → CompoundItem → Item` 也在类别内。四个 `traders\*.json` 的 `items_buy.category` 均为 38 个且无重复，`items_buy_prohibited` 为空，四级 `buy_price_coef` 均为 50。
@@ -32,6 +32,8 @@
   - Boss 角色：客户端 `VictimStats.Role` 为 `WildSpawnType` 枚举，成员名与规则里的 12 个角色一致（`bossGluhar` 等，另可见 `bossTagillaAgro`/`bossKillaAgro` 活动变体不在已批准名单内）；SPT 的 `Victims` 仅用于原生 `SendVictimResponse`，服务端随后以 `request.Results.Profile.Stats.Eft` 整体覆盖 `pmcData.Stats.Eft`。
   - 审查中提出的边界：`FirstContactRules.IsGlukhar` 初版按 `Role` 或 `Name`（`Glukhar`/`格鲁哈尔`）兜底匹配，理论上同名非 Boss 受害者可能在成功撤离时误解锁；已由队长改为只认 `Role=bossGluhar` 并补了同名非 Boss 用例，本记录基于修改后的最新字节复跑。
 - 未复制游戏 DLL；默认 `bin\Release\` 仅包含自建产物与 `Data\`。
+- **陈千语显示资料迁移（本轮新增）**：核对 `Server/TraderDefinitions.cs` 的中英文显示名与 `Server/Data/traders/kei.json` 的 `name`/`surname`/`nickname` 均为 `陈千语 (Chen Qianyu)`；`Server/LocalizationTexts.cs` 为 `ch`/`zh` 提供中文叙事简介、其余语言提供英文简介，芙宁娜与陈千语使用叙事简介，洛茜与刻俄柏保留类别占位文本。头像由用户提供的 622×822 RGBA PNG 裁剪为上方 622×622 方形并缩放为 512×512 RGB JPEG（71,074 字节，SHA-256 `896181d9b8d6e170f14cadeda55f5750a9cfbbb9c0eb9bdb6fa185aa9340ed30`），覆盖 `Server/Data/avatars/kei.jpg`，来源与授权记录在 `THIRD_PARTY_NOTICES.md`。商人 ID `60cbe772fe891e0c2ad159c7`、内部枚举 `TraderKind.Kei`、数据键与文件名 `kei`、展示名格式、配置字段、目录/定价/库存/回购规则与任务奖励目标全部未改动。
+- **本地部署记录（本轮新增，2026-12-21）**：取得用户明确授权后，先为 `E:\Escape From Takov\SPT_Runtime\user\mods\Furina-Trader` 与 `E:\Escape From Takov\BepInEx\plugins\Furina-Trader` 的 13 个文件逐一计算 SHA-256 并备份到 `E:\Escape From Takov\work\backup\Furina-Trader-first-contact-chen-20261221-122901`（附 `backup-manifest.sha256`）。仅复制 Release 的 `FurinaTrader.Server.dll`、`Data/avatars/kei.jpg`、`Data/traders/kei.json` 与 `FurinaTrader.Client.dll` 四个文件；复制后源/目标哈希一致，其余已安装文件未变，安装目录 `Data/config.jsonc` 的哈希保持不变，仍为 `enabled=true`、`enable_mode_items=true`（没有用仓库默认配置覆盖用户运行配置）。部署后开发者没有启动游戏或服务端；实际结果仍由用户按下方清单反馈。
 
 ## 尚未验证（必须由你本人在游戏内确认）
 
@@ -45,14 +47,14 @@
 - 与服务端、客户端和 `BlueheadsAIOTrader` 的完整运行时共存未验证；用户侧旧版日志显示两者在同一次启动中均加载成功，但四商人版本与购买/拆开等交互未专门测试。
 - 高负载下 4470 个根商品的商人界面加载/滚动性能未测试。
 - `RagfairConfig.Traders` 已有相同 ID 时只写 warning 并保留原值、成功日志列出四个 ID，以及跳蚤前提说明，属于 2026-12-20 的收尾改动；这些日志与文档调整尚未在游戏内重测，注册逻辑本身未改。
-- **First Contact 全部运行时行为均未游戏内验证**：新档四位商人实际显示为锁定、`QuestHelper.GetClientQuests` 过滤后客户端不报错、跳蚤市场/直接交易对锁定商人的表现、储备站击杀格鲁哈尔后 `SURVIVED`/`RUNNER`/`TRANSIT` 是否解锁而阵亡/MIA/`LEFT` 不解锁、`Victims` 是否为当次战局列表（审查中未能从客户端反编译确认它是否跨战局累积；若累积，旧战局里的 `bossGluhar` 可能在之后的成功撤离中被再次计入）、12 个 Boss 角色与 164 个枪械模板是否与客户端实际命中/击杀统计口径一致、10 Scav/10 PMC/1 Boss 三段进度是否正常累加并在完成时自动发奖、凯伊记录是否被 `TraderUnlock` 解锁、中英文文本在任务面板的实际显示，以及完成/重载后的持久化，都需要用户本人实机确认。
+- **First Contact 全部运行时行为均未游戏内验证**：新档四位商人实际显示为锁定、`QuestHelper.GetClientQuests` 过滤后客户端不报错、跳蚤市场/直接交易对锁定商人的表现、储备站击杀格鲁哈尔后 `SURVIVED`/`RUNNER`/`TRANSIT` 是否解锁而阵亡/MIA/`LEFT` 不解锁、`Victims` 是否为当次战局列表（审查中未能从客户端反编译确认它是否跨战局累积；若累积，旧战局里的 `bossGluhar` 可能在之后的成功撤离中被再次计入）、12 个 Boss 角色与 164 个枪械模板是否与客户端实际命中/击杀统计口径一致、10 Scav/10 PMC/1 Boss 三段进度是否正常累加并在完成时自动发奖、`TraderUnlock` 是否解锁陈千语（技术记录 `kei`）、中英文文本在任务面板的实际显示、完成/重载后的持久化，以及陈千语新显示名、叙事简介和裁剪头像在商人/任务界面中的实际显示和资源加载，都需要用户本人实机确认。
 
 ## 游戏内验收清单（由你本人操作）
 
 1. 启动前确认备份和安装路径正确。启动游戏后，在服务端日志里搜索 `[Furina-Trader]`：应看到 `Config loaded: enabled=true, enable_mode_items=true`（安装配置已启用实时模式）、`Catalogue mode: runtime`、`Assort summary (runtime)`、四条 `Registered trader <key>` 和 `Registered traders=4`，以及 `perTrader=[rossi=…, furina=…, kei=…, ceobo=…]`。不应出现 `Fatal error`。BepInEx 日志里应有插件加载信息。
-2. 打开商人列表，应看到四位新商人「洛茜 (Rossi)」「芙宁娜 (Furina)」「凯伊 (Kei)」「刻俄柏 (Ceobo)」（显示名与头像各自独立，简介按语言显示）。默认情况下基准四商人根报价约为 243 / 2169 / 413 / 1645（实时模式会随已加载模组变化）。
+2. 打开商人列表，应看到四位新商人「洛茜 (Rossi)」「芙宁娜 (Furina)」「陈千语 (Chen Qianyu)」「刻俄柏 (Ceobo)」（显示名与头像各自独立，简介按语言显示；陈千语沿用 `kei` 记录但应显示新名称、新头像与叙事简介）。默认情况下基准四商人根报价约为 243 / 2169 / 413 / 1645（实时模式会随已加载模组变化）。
 3. 打开「洛茜 (Rossi)」：应看到钥匙、原版 SICC 和自定义「全钥匙 SICC」；默认列表首项应是全钥匙 SICC（若使用游戏内搜索/筛选，结果中包含它时仍应置顶）。检查原版 SICC 也在洛茜处，而刻俄柏处不出现它。
-4. 抽查「芙宁娜 (Furina)」：一把带配件的枪（应有配件与弹匣内弹药）。抽查「凯伊 (Kei)」：弹药包（例如 `ammo_box_556x45_xx_m193ball` 应含整组弹药）与单种子弹。抽查「刻俄柏 (Ceobo)」：带插板的护甲或头盔（例如补全插板的 `item_equipment_helmet_6b47covered_winter`）以及以前缺价的 `endlessBackpack`（现在按 `fallbackPrice` 参与定价）。
+4. 抽查「芙宁娜 (Furina)」：一把带配件的枪（应有配件与弹匣内弹药）。抽查「陈千语 (Chen Qianyu)」：弹药包（例如 `ammo_box_556x45_xx_m193ball` 应含整组弹药）与单种子弹，并核对头像与中英文简介。抽查「刻俄柏 (Ceobo)」：带插板的护甲或头盔（例如补全插板的 `item_equipment_helmet_6b47covered_winter`）以及以前缺价的 `endlessBackpack`（现在按 `fallbackPrice` 参与定价）。
 5. 验证实时扫描：确认日志显示 `Catalogue mode: runtime`，`Assort summary (runtime)` 的 `perTrader` 与根数已随已加载模组变化；检查其他模组在扫描前注册的物品是否出现在对应类别商人处（不能归类到特定父链的会归刻俄柏）。之前 `enable_mode_items=true` 没有生效的问题应由本条验证。
 6. **回购验证（本轮新增）**：打开任意一位商人，用原生出售流程把一个以前不能卖的 `CompoundItem` 或传单类物品（例如任意容器/箱子或 `Flyer` 后代）卖出；再试一个没有 handbook 正价的物品，如 `endlessBackpack`（`56e294cdd2720b603a8b4575`）或买来的全钥匙 SICC。应看到报价并按 `floor(fallbackPrice × 50%)` 成交（默认 15000 卢布；全钥匙 SICC 同）；有 handbook 正价的物品仍按 handbook × 50% 报价。改 `priceOverrides` / `priceMultiplier` 不应改变卖价；耐久耗尽或带散件的容器仍不能卖。服务端日志应出现 `Sell-price fallback patch installed: ...`。
 7. 用足够卢布购买洛茜的全钥匙 SICC（默认倍率 1.0 时为 1,759,720 卢布）；进入仓库后右键应出现「拆开」且没有「打开」。战局内不应出现拆开选项。点击「拆开」→ 应弹出二次确认；取消后 SICC 仍在、没有新增钥匙。
@@ -62,12 +64,12 @@
 11. 卸载测试：移走两个安装目录后重启，确认临时模板与四位商人不再存在（不会改玩家存档或基准数据）。
 12. **跳蚤市场验证（本轮新增）**：先确认 SPT 的 `ragfair.json` 中 `dynamic.blacklist.traderItems` 为 `false`（本模组依赖此值；若为 `true`，SPT 会按 `CanSellOnRagfair` 暂不生成部分交易商报价）。进入藏身处后按物品搜索此前找不到的 BlackDivison 夜视仪或其他模组 / 原版物品，应看到对应卖家的交易商报价；可再抽查各商人的商品，以及在 `dynamic.blacklist.traderItems=false` 的前提下跳蚤禁售品与全钥匙 SICC 的报价。服务端日志应出现 `Flea market: seller IDs active in RagfairConfig.Traders:`，并在同一行列出 `rossi=…`、`furina=…`、`kei=…`、`ceobo=…`。试着购买一笔报价确认能正常发货；若某种商品未出现，先检查该开关以及日志里是否有 `ragfair-no_trader_assorts_cant_generate_flea_offers` 或含 `flea` 的 warning。
 
-### First Contact 实机验收（仅 `feat/first-contact` 工作树构建，务必用新档并先备份旧档）
+### First Contact 与陈千语显示迁移实机验收（`feat/first-contact` 分支构建已部署到本机，务必用新档并先备份旧档）
 
-1. 部署前确认已保留 `profile` 备份；仅用**新建**的 PMC 档案进入藏身处。服务端日志应出现 First Contact 模板注册成功以及两条补丁安装成功（相关日志名含 `first-contact raid trigger patch` 与 `first-contact visibility patch`）的记录，不应出现 `Fatal error`。若看到补丁降级 warning 或未注册 warning，则对应部分的 First Contact 不会生效，需把日志交给开发者。
-2. 新档打开商人列表：四位商人（洛茜、芙宁娜、凯伊、刻俄柏）应处于锁定/不可交易状态，不显示可接任务；用旧档测试时应记录旧档四位商人仍解锁这一预期行为，不要据此判断新档逻辑。
+1. 开发者已备份并替换两个模组安装目录中的四个文件，但**没有操作玩家存档**；请自行确认已保留 `profile` 备份，仅用**新建**的 PMC 档案进入藏身处。服务端日志应出现 First Contact 模板注册成功以及两条补丁安装成功（相关日志名含 `first-contact raid trigger patch` 与 `first-contact visibility patch`）的记录，不应出现 `Fatal error`。若看到补丁降级 warning 或未注册 warning，则对应部分的 First Contact 不会生效，需把日志交给开发者。
+2. 新档打开商人列表：四位商人（洛茜、芙宁娜、陈千语、刻俄柏）应处于锁定/不可交易状态，不显示可接任务；用旧档测试时应记录旧档四位商人仍解锁这一预期行为（旧档可直接查看陈千语的新显示名、简介与头像，因为显示资料迁移不按存档区分），不要据此判断新档逻辑。
 3. 在储备站击杀格鲁哈尔（`bossGluhar`）后阵亡或 MIA：芙宁娜应保持锁定、`《初次联系》`不可见。再尝试在其它地图击杀格鲁哈尔并成功撤离：同样不解锁。
 4. 在储备站击杀格鲁哈尔并正常撤离（可再分别验证跑离与转场）：回到藏身处后芙宁娜应解锁并可打开，任务栏出现可接取的《初次联系》，不会自动接取。仅击杀格鲁哈尔的随从（`followerGluhar*`）不应解锁。
 5. 接取任务后核对目标：击杀 10 名 Scav、10 名 PMC、1 名常规 Boss（仅枪械类武器计数；手雷/近战击杀与 Boss 活动变体不计，随从/邪教徒不计入 Boss 目标）。确认三段进度随击杀增长，且未接取任务的击杀不计入。
-6. 完成并交付《初次联系》：应只发放一次奖励——150,000 卢布、2500 经验、芙宁娜声望 +0.02、3 个 AFAK、3 个 Propital，并解锁凯伊（刻俄柏、洛茜仍锁定）。核对中英文文本显示正常；退出重进后任务完成状态、奖励与解锁仍保留；已解锁后再次在储备站击杀格鲁哈尔不会回退或重复触发。
+6. 完成并交付《初次联系》：应只发放一次奖励——150,000 卢布、2500 经验、芙宁娜声望 +0.02、3 个 AFAK、3 个 Propital，并解锁陈千语（技术记录 `kei`；刻俄柏、洛茜仍锁定）。核对陈千语显示新名称、叙事简介与 512×512 新头像，任务中英文文本显示正常；退出重进后任务完成状态、奖励与解锁仍保留；已解锁后再次在储备站击杀格鲁哈尔不会回退或重复触发。
 7. 若某一步与预期不符，请记录当时服务端日志相关行、受害者角色与武器，并保留存档副本；当前版本没有自建调试存档字段，排查以服务端日志和原生存档为准。
