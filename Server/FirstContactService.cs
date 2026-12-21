@@ -21,13 +21,13 @@ namespace FurinaTrader.Server;
 ///   * unlock Furina once, after a Reserve raid that killed Glukhar and ended
 ///     in a successful extraction;
 ///   * hide our quests while their trader is still locked.
-/// Quest progress, one-time rewards and the later trader unlock remain native
-/// SPT quest/profile state and are not duplicated in a custom profile file.
+/// Quest progress and one-time rewards remain native SPT quest/profile state
+/// and are not duplicated in a custom profile file.
+/// Completing First Contact deliberately does not unlock any further trader.
 /// </summary>
 internal sealed class FirstContactService
 {
     private static readonly MongoId FurinaId = new(FurinaConstants.FurinaTraderId);
-    private static readonly MongoId ChenId = new(FurinaConstants.KeiTraderId);
     private static readonly MongoId QuestId = new(FirstContactRules.QuestId);
 
     private static readonly HashSet<MongoId> OurTraderIds =
@@ -83,7 +83,7 @@ internal sealed class FirstContactService
         Registered = true;
         _logger.Info(
             $"[Furina-Trader] Registered First Contact ({QuestId}): trader=Furina, firearm templates={firearms.Count}, "
-            + "success reward includes a one-way TraderUnlock for Chen Qianyu's existing trader record (technical key kei).",
+            + "success rewards include no TraderUnlock; completing it unlocks no other trader.",
             null);
         return true;
     }
@@ -304,16 +304,8 @@ internal sealed class FirstContactService
                 1));
         }
 
-        successRewards.Add(new Reward
-        {
-            Id = LocalId(230),
-            Type = RewardType.TraderUnlock,
-            Target = ChenId.ToString(),
-            IsHidden = false,
-            Unknown = false,
-            GameMode = new[] { "regular", "pve" },
-            AvailableInGameEditions = new HashSet<string>(),
-        });
+        // Completing First Contact deliberately awards no TraderUnlock. Later
+        // mainline quests will decide how the other traders become available.
 
         return new Quest
         {
