@@ -68,9 +68,3 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
-
-## Chen Qianyu trader avatar / 陈千语商人头像
-
-- Source: a local 622×822 PNG supplied to the project by its owner on 2026-12-21, with explicit authorization to crop it into the 512×512 `Server/Data/avatars/kei.jpg` used for the existing trader record.
-- No source repository or separate third-party license metadata was supplied with the image; it was not copied from a third-party code repository. The filename and technical trader key remain `kei` for save and configuration compatibility.
-- 来源：项目所有者在 2026-12-21 提供的本地 622×822 PNG，并明确授权裁剪为 512×512 的 `Server/Data/avatars/kei.jpg`，用于既有商人记录。未随图提供来源仓库或独立第三方许可证信息；该图并非从第三方代码仓库复制。为兼容存档与配置，文件名及商人技术键仍为 `kei`。
