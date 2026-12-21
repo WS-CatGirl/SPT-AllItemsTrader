@@ -10,7 +10,7 @@
 
 - `dotnet build .\FurinaTrader.Server.csproj -c Release`：成功，0 警告 0 错误。
 - `dotnet build .\FurinaTrader.Client.csproj -c Release`：成功，0 警告 0 错误。
-- `dotnet run --project .\tests\FurinaTrader.Tests\FurinaTrader.Tests.csproj -c Release`：6 项核心规则测试通过（配置解析与 `enable_mode_items` 绑定、定价回退与四舍五入、四类商人归类、`catalog.json` 拓扑完整性、241 把钥匙唯一性、SICC 回滚条件）。
+- `dotnet run --project .\tests\FurinaTrader.Tests\FurinaTrader.Tests.csproj -c Release`：8 项核心规则测试通过（配置解析与 `enable_mode_items` 绑定、定价回退与四舍五入、四类商人归类、`catalog.json` 拓扑完整性、241 把钥匙唯一性、SICC 回滚条件，以及 `feat/first-contact` 新增的 First Contact 触发边界与目标/奖励两项；后者覆盖 12 个 Boss 角色名单、`bossGluhar` 角色大小写不敏感且不按名字兜底、随从/同名非 Boss 不解锁、`IsFirearmTemplate` 对 `Item` 类型与 `WeapClass` 的判定等）。
 - `python .\tools\check_catalog.py`：通过；在临时目录重新生成 `catalog.json` / `sicc-keys.json`，与 `Server\Data` 中的提交版本做 JSON 语义比较，不覆盖工作区数据。
 - 用 Python 将 `Server\Data\catalog.json` 与本机 4.1.6 的基准数据逐项核对：
   - 4469 个候选根商品与「`_type=Item` 且 prefab 路径非空」集合完全一致；
@@ -24,6 +24,13 @@
 - **回购覆盖（本轮新增）**：对基准目录逐节点验证，加入 `CompoundItem` 与 `Flyer` 后，4469 个根报价的全部节点均命中四位商人的 `items_buy.category`（此前 4304 / 4469）；自定义全钥匙 SICC 的父链 `RandomLootContainer → SearchableItem → CompoundItem → Item` 也在类别内。四个 `traders\*.json` 的 `items_buy.category` 均为 38 个且无重复，`items_buy_prohibited` 为空，四级 `buy_price_coef` 均为 50。
 - **回购供给价补丁（本轮新增）**：核对 `TraderController.GetItemPrices` 把共享的 `GetAllStaticPrices()` 字典直接赋给响应的 `Prices`，所以后置补丁只在复制出的字典里补值，不修改共享缓存或 `CurrencyCourses`；只对四个自定义商人 ID 生效，只填缺失或 ≤ 0 的条目，且不使用 `priceOverrides` / `priceMultiplier`。基准数据有 359 个目录节点的 handbook 价缺失/为 0，补丁候选集合覆盖目录全部节点和自定义 SICC。
 - **跳蚤市场卖家注册（本轮新增）**：核对 SPT 4.1.6 的 `RagfairHelper.GetDisplayableAssorts`、`RagfairServer.RefreshTraderOffers` 与 `RagfairOfferGenerator.GenerateFleaOffersForTrader`，跳蚤市场只处理 `RagfairConfig.Traders` 中登记的商人。本模组加载时机为 `OnLoadOrder.TraderRegistration + 99999`（399999），早于 `RagfairCallbacks` 的 `TypePriority = 900000`（`OnLoadAsync → ragfairServer.Load()`）；因此在四位商人注册完成后写入其 ID 即可让 SPT 在启动和补货时生成交易商跳蚤报价。未修改 `ragfair.json`；用户侧实机确认见下。
+- **First Contact 独立审查（`feat/first-contact`，离线，未实机）**：审查者用 ilspycmd 反编译本机 SPT 4.1.6 服务端与客户端 `Assembly-CSharp.dll`，逐项核对：
+  - 触发签名：`LocationLifecycleService.HandlePostRaidPmc(MongoId, SptProfile, PmcData, bool, bool, bool, EndLocalRaidRequestData, string)` 的 8 个参数与 `FirstContactTriggerPatch` 的 `__args[0]/[1]/[6]/[7]` 对应一致；PMC 路径调用后才执行 `SaveProfileAsync`，因此后缀里的解锁会随本次结算写入存档。`ExitStatus` 枚举为 `SURVIVED=0, KILLED=1, LEFT=2, RUNNER=3, MISSINGINACTION=4, TRANSIT=5`，规则里的 0/3/5 与已批准口径一致。
+  - 可见性：`QuestHelper.GetClientQuests` 只检查 `pmcProfile.TradersInfo.ContainsKey(quest.TraderId)`，并不检查 `TraderInfo.Unlocked`；所以 `FirstContactVisibilityPatch` 的 `ref __result` 过滤是必需的，且只过滤四位自建商人在未解锁时的任务。`QuestHelper.CompleteQuest` 内部也会调用 `GetClientQuests`，此时芙宁娜已解锁，后缀无副作用。
+  - 解锁与奖励：`TraderHelper.ResetTrader` 以 `trader.Base.UnlockedByDefault` 初始化 `TraderInfo.Unlocked`（缺失条目时先创建），`SetTraderUnlockedState` 只改 `Unlocked`；`RewardHelper.ApplyRewards` 的 `TraderUnlock` 分支同样调用 `SetTraderUnlockedState(reward.Target, true, profileId)`，`Experience`/`TraderStanding` 走原生 `AddExperienceToPmc`、`AddStandingToTrader`。`UnlockedByDefault=false` 只影响新档或缺失条目，旧档已有的 `Unlocked=true` 不会被重置（因此需要新档）。
+  - 任务结构：客户端 `ConditionCounterCreator` 从 `counter.conditions` 反序列化子条件；`ConditionKills : ConditionHit` 的 `target`、`savageRole`、`weapon` 等缺省字段在 `ConditionHitProgressChecker.Test` 中全部有空引用保护（空则跳过该项过滤），因此 Kills 条件省略空数组不会导致异常；`weapon` 语义是武器模板 ID 集合（与 `FirstContactService.CollectFirearms` 扫描 `_type=Item` 且 `WeapClass` 非空的模板一致），`savageRole` 对应受害者 `Role`。
+  - Boss 角色：客户端 `VictimStats.Role` 为 `WildSpawnType` 枚举，成员名与规则里的 12 个角色一致（`bossGluhar` 等，另可见 `bossTagillaAgro`/`bossKillaAgro` 活动变体不在已批准名单内）；SPT 的 `Victims` 仅用于原生 `SendVictimResponse`，服务端随后以 `request.Results.Profile.Stats.Eft` 整体覆盖 `pmcData.Stats.Eft`。
+  - 审查中提出的边界：`FirstContactRules.IsGlukhar` 初版按 `Role` 或 `Name`（`Glukhar`/`格鲁哈尔`）兜底匹配，理论上同名非 Boss 受害者可能在成功撤离时误解锁；已由队长改为只认 `Role=bossGluhar` 并补了同名非 Boss 用例，本记录基于修改后的最新字节复跑。
 - 未复制游戏 DLL；默认 `bin\Release\` 仅包含自建产物与 `Data\`。
 
 ## 尚未验证（必须由你本人在游戏内确认）
@@ -38,6 +45,7 @@
 - 与服务端、客户端和 `BlueheadsAIOTrader` 的完整运行时共存未验证；用户侧旧版日志显示两者在同一次启动中均加载成功，但四商人版本与购买/拆开等交互未专门测试。
 - 高负载下 4470 个根商品的商人界面加载/滚动性能未测试。
 - `RagfairConfig.Traders` 已有相同 ID 时只写 warning 并保留原值、成功日志列出四个 ID，以及跳蚤前提说明，属于 2026-12-20 的收尾改动；这些日志与文档调整尚未在游戏内重测，注册逻辑本身未改。
+- **First Contact 全部运行时行为均未游戏内验证**：新档四位商人实际显示为锁定、`QuestHelper.GetClientQuests` 过滤后客户端不报错、跳蚤市场/直接交易对锁定商人的表现、储备站击杀格鲁哈尔后 `SURVIVED`/`RUNNER`/`TRANSIT` 是否解锁而阵亡/MIA/`LEFT` 不解锁、`Victims` 是否为当次战局列表（审查中未能从客户端反编译确认它是否跨战局累积；若累积，旧战局里的 `bossGluhar` 可能在之后的成功撤离中被再次计入）、12 个 Boss 角色与 164 个枪械模板是否与客户端实际命中/击杀统计口径一致、10 Scav/10 PMC/1 Boss 三段进度是否正常累加并在完成时自动发奖、凯伊记录是否被 `TraderUnlock` 解锁、中英文文本在任务面板的实际显示，以及完成/重载后的持久化，都需要用户本人实机确认。
 
 ## 游戏内验收清单（由你本人操作）
 
@@ -53,3 +61,13 @@
 10. 修改 `Data\config.jsonc` 测试 `fallbackPrice`（例如改成 12345）、`priceOverrides`、`stockOverrides`、`excludedTemplates`；重启后确认生效、日志有统计。把 `enable_mode_items` 改为 `false` 确认日志显示 bundled 模式；把 `enabled` 改为 `false` 后确认四位商人与 SICC 都不再出现。最后恢复期望配置。
 11. 卸载测试：移走两个安装目录后重启，确认临时模板与四位商人不再存在（不会改玩家存档或基准数据）。
 12. **跳蚤市场验证（本轮新增）**：先确认 SPT 的 `ragfair.json` 中 `dynamic.blacklist.traderItems` 为 `false`（本模组依赖此值；若为 `true`，SPT 会按 `CanSellOnRagfair` 暂不生成部分交易商报价）。进入藏身处后按物品搜索此前找不到的 BlackDivison 夜视仪或其他模组 / 原版物品，应看到对应卖家的交易商报价；可再抽查各商人的商品，以及在 `dynamic.blacklist.traderItems=false` 的前提下跳蚤禁售品与全钥匙 SICC 的报价。服务端日志应出现 `Flea market: seller IDs active in RagfairConfig.Traders:`，并在同一行列出 `rossi=…`、`furina=…`、`kei=…`、`ceobo=…`。试着购买一笔报价确认能正常发货；若某种商品未出现，先检查该开关以及日志里是否有 `ragfair-no_trader_assorts_cant_generate_flea_offers` 或含 `flea` 的 warning。
+
+### First Contact 实机验收（仅 `feat/first-contact` 工作树构建，务必用新档并先备份旧档）
+
+1. 部署前确认已保留 `profile` 备份；仅用**新建**的 PMC 档案进入藏身处。服务端日志应出现 First Contact 模板注册成功以及两条补丁安装成功（相关日志名含 `first-contact raid trigger patch` 与 `first-contact visibility patch`）的记录，不应出现 `Fatal error`。若看到补丁降级 warning 或未注册 warning，则对应部分的 First Contact 不会生效，需把日志交给开发者。
+2. 新档打开商人列表：四位商人（洛茜、芙宁娜、凯伊、刻俄柏）应处于锁定/不可交易状态，不显示可接任务；用旧档测试时应记录旧档四位商人仍解锁这一预期行为，不要据此判断新档逻辑。
+3. 在储备站击杀格鲁哈尔（`bossGluhar`）后阵亡或 MIA：芙宁娜应保持锁定、`《初次联系》`不可见。再尝试在其它地图击杀格鲁哈尔并成功撤离：同样不解锁。
+4. 在储备站击杀格鲁哈尔并正常撤离（可再分别验证跑离与转场）：回到藏身处后芙宁娜应解锁并可打开，任务栏出现可接取的《初次联系》，不会自动接取。仅击杀格鲁哈尔的随从（`followerGluhar*`）不应解锁。
+5. 接取任务后核对目标：击杀 10 名 Scav、10 名 PMC、1 名常规 Boss（仅枪械类武器计数；手雷/近战击杀与 Boss 活动变体不计，随从/邪教徒不计入 Boss 目标）。确认三段进度随击杀增长，且未接取任务的击杀不计入。
+6. 完成并交付《初次联系》：应只发放一次奖励——150,000 卢布、2500 经验、芙宁娜声望 +0.02、3 个 AFAK、3 个 Propital，并解锁凯伊（刻俄柏、洛茜仍锁定）。核对中英文文本显示正常；退出重进后任务完成状态、奖励与解锁仍保留；已解锁后再次在储备站击杀格鲁哈尔不会回退或重复触发。
+7. 若某一步与预期不符，请记录当时服务端日志相关行、受害者角色与武器，并保留存档副本；当前版本没有自建调试存档字段，排查以服务端日志和原生存档为准。

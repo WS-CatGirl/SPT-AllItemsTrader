@@ -10,6 +10,7 @@ using SPTarkov.Server.Core.DI;
 using SPTarkov.Server.Core.Helpers.Items;
 using SPTarkov.Server.Core.Helpers.Profile;
 using SPTarkov.Server.Core.Helpers.Server;
+using SPTarkov.Server.Core.Helpers.Traders;
 using SPTarkov.Server.Core.Models.Common;
 using SPTarkov.Server.Core.Models.Eft.Common;
 using SPTarkov.Server.Core.Models.Eft.Inventory;
@@ -37,6 +38,7 @@ public sealed class ModEntry : IOnLoad
     private readonly SiccService _siccService;
     private readonly TraderRegistrar _traderRegistrar;
     private readonly PricePatchInstaller _pricePatchInstaller;
+    private readonly FirstContactService _firstContactService;
 
     public ModEntry(
         ISptLogger<ModEntry> logger,
@@ -50,7 +52,9 @@ public sealed class ModEntry : IOnLoad
         InventoryHelper inventoryHelper,
         HttpResponseUtil httpResponseUtil,
         PresetHelper presetHelper,
-        RagfairConfig ragfairConfig)
+        RagfairConfig ragfairConfig,
+        TraderHelper traderHelper,
+        ProfileHelper profileHelper)
     {
         _logger = logger;
         _templateTable = templateTable;
@@ -71,6 +75,11 @@ public sealed class ModEntry : IOnLoad
             traderConfig,
             ragfairConfig);
         _pricePatchInstaller = new PricePatchInstaller(logger);
+        _firstContactService = new FirstContactService(
+            logger,
+            templateTable,
+            traderHelper,
+            profileHelper);
     }
 
     public Task OnLoadAsync(CancellationToken cancellationToken)
@@ -146,7 +155,33 @@ public sealed class ModEntry : IOnLoad
             config.FallbackPrice,
             unpackPatch);
 
-        _traderRegistrar.Register(dataDir, buckets, catalogService.SiccListingAdded);
+        if (!_traderRegistrar.Register(dataDir, buckets, catalogService.SiccListingAdded))
+        {
+            return;
+        }
+
+        // The first main quest depends on two independent Harmony patches. If
+        // either target is missing or incompatible, skip only this feature and
+        // keep the normal traders, prices and SICC behaviour unchanged.
+        var visibilityPatch = ServerPatchManager.InstallFirstContactVisibilityPatch(_firstContactService, _logger);
+        if (!visibilityPatch.Enabled)
+        {
+            _logger.Warning(
+                "[Furina-Trader] First Contact feature disabled for this run; traders remain available.",
+                null);
+            return;
+        }
+
+        var triggerPatch = ServerPatchManager.InstallFirstContactTriggerPatch(_firstContactService, _logger);
+        if (!triggerPatch.Enabled)
+        {
+            _logger.Warning(
+                "[Furina-Trader] First Contact feature disabled for this run; traders remain available.",
+                null);
+            return;
+        }
+
+        _firstContactService.Register();
     }
 
     /// <summary>

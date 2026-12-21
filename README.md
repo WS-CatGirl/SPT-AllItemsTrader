@@ -1,8 +1,8 @@
 # SPT-Otherworld-Homecoming
 
-> SPT 4.1.6 双端模组。仓库已由 `SPT-AllItemsTrader` 更名为 `SPT-Otherworld-Homecoming`；当前可运行的基线仍是 **Furina-Trader** 的「四位商人与全钥匙 SICC」。
+> SPT 4.1.6 双端模组。仓库已由 `SPT-AllItemsTrader` 更名为 `SPT-Otherworld-Homecoming`；`main` 上可运行的基线仍是 **Furina-Trader** 的「四位商人与全钥匙 SICC」，`feat/first-contact` 分支的工作树已加入首版主线任务《初次联系》与商人解锁（未提交、未合并、未部署、未游戏内验证）。
 >
-> **开发中公告**：下一阶段计划将现有商人凯伊 (Kei) 替换/改写为陈千语 (Chen Qianyu)，并加入新的世界观任务与商人解锁流程。这些内容尚未实现，当前游戏内仍显示凯伊 (Kei)；详见下方「开发状态（未完工）」。
+> **开发中公告**：下一阶段计划将现有商人凯伊 (Kei) 替换/改写为陈千语 (Chen Qianyu)。首版主线任务与解锁流程已在 `feat/first-contact` 工作树实现，但尚未进入 `main`、尚未实机验证，游戏内角色名称与简介也仍沿用凯伊 (Kei)；详见下方「开发状态（未完工）」与「主线任务《初次联系》」。
 
 [English README](README.en.md) · [GitHub 仓库](https://github.com/WS-CatGirl/SPT-Otherworld-Homecoming) · [MIT License](LICENSE) · [第三方声明](THIRD_PARTY_NOTICES.md) · 作者：WS-CatGirl（路边一只萝莉控芙芙）
 
@@ -10,12 +10,12 @@
 
 ## 开发状态（未完工）
 
-> **以下新方向尚未合入当前 `main`，也没有对应的可运行构建。** 世界观背景、任务与商人解锁仍在开发准备阶段，尚未完工；本节只说明计划，不代表已经交付的功能。
+> **以下新方向尚未合入当前 `main`，也没有对应的已发布构建。** 首版《初次联系》任务与芙宁娜解锁已在 `feat/first-contact` 分支的工作树中实现（离线构建与规则测试通过，未提交、未部署、未游戏内验证）；其余世界观、角色替换与后续任务仍在准备中，本节与下一节共同说明当前计划与草稿行为，不代表已交付到 `main` 的功能。
 
 - **更名范围**：目前更新的是仓库名称与文档；模组运行名、安装目录、GUID、程序集/命名空间和商人 ID 仍沿用 `Furina-Trader` 系列标识，下方安装路径因此继续有效。源码示例中的本地工作目录已更新为新仓库名。
 - **世界观背景与角色替换**：计划围绕四位角色来到塔科夫、各自寻找归乡之路展开。现有商人凯伊 (Kei) 计划被替换/改写为陈千语 (Chen Qianyu)，游戏内名称、简介与角色设定都将随新世界观调整；在正式实施前，游戏内仍显示凯伊 (Kei)，商人 ID、数据键（如 `kei`）等技术标识暂不改。计划解锁顺序为芙宁娜 → 陈千语 → 洛茜 → 刻俄柏。其他商人的名称、背景与头像是否调整仍待后续确认；目前所有角色的游戏内名称与简介均尚未修改。
-- **任务与解锁**：计划加入中英文任务文本，包括主线与个人委托，并让四位商人在新档开局时处于锁定状态，随主线推进逐步解锁。任务目标、奖励、触发细节与数值尚未定稿，也尚未实现。
-- **存档与现有功能**：剧情与解锁功能计划仅面向新存档，不迁移也不保证旧存档兼容；在该功能实际交付前，当前基线仍保持四位商人初始解锁、没有任务。现有的全物品目录、全钥匙 SICC、回购与跳蚤市场行为不变。
+- **任务与解锁**：首版已实现中英文主线任务《初次联系》与「新档四位商人锁定 → 击杀储备站格鲁哈尔并成功撤离后解锁芙宁娜 → 完成任务后解锁凯伊记录（未来显示为陈千语）」的流程，细节见下一节；其余主线与个人委托、洛茜与刻俄柏的解锁途径尚未实现。`main` 基线仍保持四位商人初始解锁、没有任务。
+- **存档与现有功能**：剧情与解锁功能仅面向新存档，不迁移也不保证旧存档兼容（旧档里四位商人的 `Unlocked` 已是 `true`，不会被重新锁定）。现有的全物品目录、全钥匙 SICC、回购与跳蚤市场行为不变。
 
 以下为当前已实现的基线功能说明，验证记录见 [验证与验收](docs/verification.md)。
 
@@ -31,7 +31,7 @@
 | 刻俄柏 (Ceobo) | `964f0c4187f5d341b97fe368` | 其余所有可用根商品（护甲/头盔、容器、医疗、食物、杂物、手雷等） | 1645 | 2257 |
 | **合计** | | | **4470** | **6341** |
 
-- 四位商人均常驻藏身处，使用卢布结算，初始即满足四级忠诚的全部条件；没有任务、对话或语音内容。默认无限库存，刷新间隔沿用 SPT 启动时读取的全局 `TraderConfig.UpdateTimeDefault`（基准 3600 秒，非正或读不到时回退 3600 秒），四位商人各自写入 `UpdateTime` 条目；四位商人均已注册为跳蚤市场卖家，名下全部交易商报价会由 SPT 一并生成到跳蚤市场。详见 [刷新计时与兼容性](docs/compatibility.md#刷新计时与兼容性) 与 [跳蚤市场卖家与前置条件](docs/compatibility.md#跳蚤市场卖家与前置条件)。
+- 四位商人均常驻藏身处，使用卢布结算，初始即满足四级忠诚的全部条件；`main` 基线没有任务、对话或语音内容，`feat/first-contact` 工作树仅为芙宁娜新增《初次联系》（见下节），对话与语音仍未实现。默认无限库存，刷新间隔沿用 SPT 启动时读取的全局 `TraderConfig.UpdateTimeDefault`（基准 3600 秒，非正或读不到时回退 3600 秒），四位商人各自写入 `UpdateTime` 条目；四位商人均已注册为跳蚤市场卖家，名下全部交易商报价会由 SPT 一并生成到跳蚤市场。详见 [刷新计时与兼容性](docs/compatibility.md#刷新计时与兼容性) 与 [跳蚤市场卖家与前置条件](docs/compatibility.md#跳蚤市场卖家与前置条件)。
 - 商人显示名在游戏与文档中统一为「中文名 (English)」；`ch` 语言使用中文简介，其余语言使用英文简介。四段简介目前只是按类别写的占位介绍。
 - 商品归类按实际模板父链判断（整枪/预设以根物品的父链为准）：见下表。归类只决定由哪位商人出售，不改变价格与子物品。
 
@@ -68,6 +68,18 @@
 - 静态基础价来自 SPT handbook 价格缓存；服务端后置补丁仅对四位商人的价格响应，把缺失或 ≤ 0 的目录节点与自定义 SICC 填为 `fallbackPrice`（默认 30000），不修改共享缓存、handbook 或其它商人。原版客户端对耐久、资源、异常状态物品的限制仍然适用。
 - 完整资格判定、补丁逻辑与示例见 [配置与商品规则 → 回购规则（价格与资格）](docs/configuration.md#回购规则价格与资格)。
 
+## 主线任务《初次联系》（First Contact，`feat/first-contact` 工作树草稿）
+
+> 状态：首版实现与离线验证完成，**未提交、未合并、未部署、未在游戏内验证**。规格见 [主线任务 01 规格](docs/design/first-contact.md)，未验证项与验收步骤见 [验证与验收](docs/verification.md)。
+
+- **新档锁定**：四位商人的 `UnlockedByDefault` 改为 `false`，新档开局全部锁定；SPT 仍返回商人基础信息，未解锁商人的任务在 `QuestHelper.GetClientQuests` 返回前被过滤，跳蚤市场也不展示未解锁商人的交易商报价。没有新增或修改 `config.jsonc` 字段，商人 ID 与商品行为不变。
+- **解锁芙宁娜**：同一次战局在储备站（`RezervBase`）击杀格鲁哈尔（受害者 `Role` 为 `bossGluhar`，不按名字兜底，随从不计），且该次结算为 `SURVIVED`、`RUNNER`（跑离）或 `TRANSIT`（转场）时，在原生战后结算末尾、写入存档之前把芙宁娜的 `TraderInfo.Unlocked` 置为 `true`。阵亡、失踪（MIA）与 `LEFT` 不算；解锁不会自动接取任务，也不会重复触发。
+- **任务目标**：解锁后芙宁娜提供主线任务《初次联系》（`Elimination`，任意地图，不自动接取）。接取后累计 10 名 Scav、10 名 PMC、1 名 Boss 的击杀并全部完成；其中 Boss 只认 12 个常规 Boss 角色（`bossBully`、`bossGluhar`、`bossKilla`、`bossKojaniy`、`bossSanitar`、`bossTagilla`、`bossKnight`、`bossZryachiy`、`bossBoar`、`bossBoarSniper`、`bossKolontay`、`bossPartisan`），不含护卫、Rogue、邪教徒与 `bossTagillaAgro` / `bossKillaAgro` 等活动变体。三类击杀都只统计用带 `WeapClass` 的 `Item` 武器造成的击杀（启动时扫描本机运行时模板表得到 164 个模板，含发射器与特殊武器类模板；手雷、近战、拳头等无 `WeapClass` 的击杀不计）。
+- **首通奖励**：150,000 卢布、2500 经验、芙宁娜声望 +0.02、AFAK ×3、Propital ×3，以及原生 `TraderUnlock` 奖励：解锁凯伊记录（商人 ID `60cbe772fe891e0c2ad159c7`，后续显示资料待迁移为陈千语）。洛茜与刻俄柏暂无解锁途径，留待后续主线接入。奖励、进度与解锁全部走原生任务/档案结构，无模组自建存档字段。
+- **本地化**：任务名、描述、备注，以及接取、开始、成功/完成、拒绝、变更与失败提示均写入中英文两套文本（`ch` 使用中文，其余语言使用英文）。
+- **降级约定**：两个 Harmony 后缀补丁（`QuestHelper.GetClientQuests` 与 `LocationLifecycleService.HandlePostRaidPmc`）安装前都会校验目标方法签名；任一失败只写 warning 并跳过 First Contact，不阻断商人与报价加载；任务模板 ID 冲突或扫描不到枪械时也只告警不注册。
+- **迁移警告**：旧存档不迁移、不保证兼容。旧档中四位商人的 `TradersInfo.Unlocked` 已是 `true`，升级后不会重新锁定，任务可能开局即可见可接；请用**新存档**体验该分支，并保留原存档备份。
+
 ## 文档
 
 | 文档 | 内容 |
@@ -75,6 +87,7 @@
 | [配置与商品规则](docs/configuration.md) | `config.jsonc` 字段与校验、两种目录模式、商品树与定价、库存、回购、全钥匙 SICC 细节、配置与定价 FAQ |
 | [兼容性](docs/compatibility.md) | 模组加载时机与实时扫描边界、跳蚤市场卖家与前置条件、刷新计时与 SVM/UpdateTime、Harmony 补丁降级、模组共存 |
 | [验证与验收](docs/verification.md) | 已完成的离线检查、自动化测试、尚未验证项、游戏内验收清单 |
+| [主线任务《初次联系》规格](docs/design/first-contact.md) | 首版任务的文案、目标口径、触发与奖励规则、实现核对项与当前状态 |
 
 英文文档位于 [`docs/en/`](docs/en/)：[Configuration and pricing rules](docs/en/configuration.md) · [Compatibility](docs/en/compatibility.md) · [Verification and acceptance](docs/en/verification.md)。
 

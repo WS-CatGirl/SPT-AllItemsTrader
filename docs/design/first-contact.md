@@ -1,0 +1,184 @@
+# 主线任务 01 规格：《初次联系》 / First Contact
+
+> **状态：首版实现完成，待用户审阅与游戏内验证。** 用户已确认第一波主线的文案、目标口径、触发与奖励规则，并授权开工；`feat/first-contact` 分支已包含任务注册、芙宁娜触发解锁与离线规则测试。尚未部署到游戏目录，实际游戏内行为仍未验证，由用户本人测试后反馈。
+
+## 1. 本轮已确认的规格
+
+| 项目 | 已确认内容 |
+| --- | --- |
+| 定位 | 第一波主线任务，任务 01；玩家完成的第一次“试炼”，也是芙宁娜首次联系玩家 |
+| 触发 | 玩家在**储备站（Reserve）**第一次击杀 Boss **格鲁哈尔（Glukhar）**并成功撤离 |
+| 发布商人 | 芙宁娜（Furina） |
+| 任务目标 | 在任意地图使用任意枪械，分别击杀 **10 名 Scav、10 名 PMC、1 名 Boss** |
+| 任务奖励 | 150,000 卢布、2,500 EXP、芙宁娜好感 `+0.02`、AFAK 血包 3 个、Propital 注射器 3 根 |
+| 人物关系 | 芙宁娜谁也不认识；她需要玩家，却要先看到玩家的诚意 |
+| 首版文本 | 简体中文与英文；仅使用原生任务面板文本与完成提示，不做独立对话或语音 |
+| 后续衔接 | 完成本任务后按主线流程解锁陈千语；陈千语的个人委托不承担解锁下一位商人的职责 |
+
+本任务只处理芙宁娜与《初次联系》。它不把四位商人的完整剧情、陈千语个人委托或全部世界观补完塞进同一个交付批次。
+
+## 2. 人物与叙事口径
+
+芙宁娜来自提瓦特的枫丹，曾是欧庇克莱歌剧院最耀眼的明星。她突然来到塔科夫，孤身一人，既没有观众，也没有能依靠的熟人。她仍然习惯用华丽的措辞、舞台式的自信和一点小骄傲把自己包起来，但这一次不是她在施舍追随者，而是她想确认：眼前这个从枪声里活下来的人，是否值得自己托付信任。
+
+她在储备站看见了玩家击倒格鲁哈尔并离开的那一幕。让她在意的不是“又有一个强者”，而是有人能在最不讲道理的战斗里活下来。她不想把求助说成求助，于是把它包装成一场试演：先交给你三份答卷，证明你足够可靠，之后才愿意谈接下来的合作。
+
+因此，这份文案尽量避免两种写法：
+
+- 不把芙宁娜写成无所不知的引路人。她此时不知道陈千语、洛茜或刻俄柏在这里，也不提供三人的情报。
+- 不把她写成只会哭泣、完全依附玩家的角色。她需要人，也有想活下去、想回去的理由；但她的认真藏在舞台腔后面。
+
+“回去”是四位商人共同的长线目标。这一封初次来信只负责开场，不急着解释所有人穿越的谜底。
+
+## 3. 玩家可见文案（中 / EN）
+
+### 3.1 任务名
+
+| 语言 | 文案 |
+| --- | --- |
+| 简体中文 | 初次联系 |
+| English | First Contact |
+
+### 3.2 任务描述：芙宁娜发来的信
+
+**简体中文**
+
+> 陌生的枪声停下之后，我一直在想——那个从储备站活着走出来的人，究竟值不值得我把手伸出去。
+>
+> 别误会，我不是在夸你。只是这片陌生的土地不会为任何人鼓掌，我总得为自己找一位还靠得住的搭档。这里没有我认识的人，也没有谁会无缘无故相信一位突然跌进枪声里的大明星。
+>
+> 所以，先让我看到你的诚意吧。用你手里的枪，交给我三份像样的答卷：十名 Scav、十名 PMC，再加一名 Boss。地图随你选，枪也随你选。
+>
+> 等你做到了，我们再谈下一幕。至于报酬，我已经一枚不少地替你留好了。
+>
+> ——芙宁娜
+
+**English**
+
+> Ever since the gunfire at Reserve fell silent, I have been asking myself one question: is the one who walked out alive truly worth offering my hand to?
+>
+> Do not mistake this for flattery. This unfamiliar land will not applaud anyone, so I need a partner I can still count on. I know no one here, and no one is going to trust a brilliant star who has tumbled into a world of gunfire out of nowhere.
+>
+> So show me a little sincerity first. Take whatever gun suits you and bring me three proper answers: ten Scavs, ten PMCs, and a Boss. Any map will do.
+>
+> Once you have done that, we shall discuss the next act. As for your payment, I have already set aside every last rouble.
+>
+> — Furina
+
+### 3.3 任务背景：档案页 / 叙事备注
+
+**简体中文**
+
+> 芙宁娜来自提瓦特的枫丹，曾是欧庇克莱歌剧院里最耀眼的明星。某个无法解释的时刻，她离开了熟悉的舞台，孤身跌入这片被战争撕开的陌生土地。这里没有她认识的人，没有掌声，也没有人在等她的下一场演出。她最先学会的，是在枪声响起时先躲到掩体后面。
+>
+> 在储备站，她看见一个人击倒了格鲁哈尔，又活着离开了那里。那是她来到此地后第一次看见希望的模样：也许这个人能成为她的听众，成为她的搭档，成为她在陌生的世界里可以依靠的人。
+>
+> 可她是芙宁娜。哪怕需要帮助，也要把话说得体面；哪怕心里没底，也要先把幕布拉开。于是，她把求助写成了一份试炼：先证明你足够可靠，再谈今后的合作。至于藏在华丽辞藻背后的那一点不安，只能等下一幕开场时再说了。
+
+**English**
+
+> Furina comes from Fontaine on Teyvat, once the most radiant star of the Opera Epiclese. In a way no one can explain, she left the familiar stage behind and fell alone into a land torn open by war. She knows no one here. There is no applause, no audience, no one waiting for her next performance. The first thing this land taught her was to find cover when the shooting starts.
+>
+> At Reserve, she saw someone defeat Glukhar and walk away alive. For the first time since arriving, she caught a glimpse of hope: perhaps this person could be her audience, her partner, someone she could rely on in an unfamiliar world.
+>
+> But she is Furina. Even when she needs help, she must keep her dignity intact; even when she is uncertain, she must raise the curtain first. So she turns her plea into a trial: prove yourself reliable, and only then shall we speak of what comes next. Whatever unease hides beneath all that flourish will have to wait until the next act begins.
+
+### 3.4 接取与完成提示（纳入首版）
+
+| 字段 | 简体中文 | English |
+| --- | --- | --- |
+| 接取提示 | 很好，契约成立。别让我等太久，亲爱的搭档。 | Excellent. The contract is sealed. Do not keep me waiting too long, my dear partner. |
+| 成功提示 | 十名 Scav，十名 PMC，还有一名 Boss……三份答卷，一份不少。哈，你果然没让我失望。拿着吧，这是你应得的：卢布、药，还有一位大明星难得的谢意。别太谦虚——你交上来的战绩，我可看得清清楚楚。至于我为什么偏偏找上你……下次见面，再告诉你。 | Ten Scavs, ten PMCs, and a Boss... Three answers, not one missing. Ha—you really did not disappoint me. Take this. You have earned every bit of it: roubles, medicine, and a rare word of thanks from a star. And do not be so modest—I have seen your record with my own eyes. As for why I chose you... I will tell you the next time we meet. |
+
+当前拟只在任务面板和结算节点展示正文与提示；不新增独立对话树、语音、过场动画或专门界面。成功提示刻意不报出陈千语的名字，也不宣称芙宁娜认识她，以免和“谁也不认识”的设定冲突。陈千语如何登场，留给下一段主线设计。
+
+## 4. 已确认的玩法流程
+
+本节描述用户确认的目标行为，不代表当前版本已经实现。
+
+1. **新档开场**：四位商人处于锁定状态；芙宁娜尚不认识玩家，也没有可接任务。
+2. **埋下联系**：玩家在储备站击杀格鲁哈尔，并在该次行动中成功撤离。只有“击杀事实 + 本局撤离成功”同时成立，才记录首次联系触发；仅在其他地图击杀格鲁哈尔、或击杀后阵亡／失踪／主动放弃，都不触发。正常撤离、跑离（Run Through）与转场撤离（Transit）都算成功撤离；此前在其他地图或行动中击杀过格鲁哈尔不否决本次触发。
+3. **芙宁娜出现**：战局结算后把芙宁娜设为已解锁。玩家回到藏身处能看见她，并获得《初次联系》。由玩家**主动接取**；接取任务之后才开始统计任务进度。
+4. **完成试炼**：玩家在任意地图用任意枪械击杀目标敌人。三个目标都完成后，在任务面板交付。
+5. **一次性结算**：发放 150,000 卢布、2,500 EXP、芙宁娜好感 `+0.02`、AFAK 3 个、Propital 3 根，并显示完成提示。
+6. **推进主线**：首次完成时自动解锁陈千语。她不会因为击杀数提前出现，也不会因为玩家再次完成或重登被重复解锁／发奖。陈千语个人委托是后续独立内容。
+
+触发状态、任务进度、领奖记录与商人解锁都应持久化到玩家档案。优先使用 SPT 4.1.6 原生任务与档案机制；若“只在储备站计数的首次触发”无法仅凭原生可观察状态可靠恢复，需要新增持久化字段，则在实际操作玩家档案或游戏目录前说明字段、写入时机、备份与回滚方案，并按护栏取得对应授权。
+
+## 5. 已确认的细节口径
+
+以下规则已由用户确认；“实施时核对”只说明代码验证方式，不再重新开放规则选择。
+
+### 5.1 “第一次击杀并成功撤离”怎么算？
+
+只看**同一次战局**中是否在储备站击杀格鲁哈尔且最终结算为成功撤离。此前在其他地图或行动中击杀过格鲁哈尔不影响本次触发；在储备站击杀后阵亡、失踪或主动放弃都不算，下一次成功完成仍可触发。正常撤离、跑离（Run Through）与转场撤离（Transit）都算成功撤离；阵亡与失踪不计入。实现时需在 Runtime 中核对跑离和转场的结算状态，不能只凭枚举名称猜测。
+
+### 5.2 三类击杀如何计数？
+
+全部在**接取任务之后**、任意地图、由**任意枪械**造成击杀时计数；三类分别累计，单个 Boss 不重复算作 Scav。已确认口径为：
+
+- **Scav**：普通 Scav。玩家以 Scav 身份进入战局不计入本任务的 Scav 目标，也不计其他目标。
+- **PMC**：USEC 与 BEAR 阵营敌人；Rogues 计入 PMC。
+- **Boss**：任意常规 Boss，包含格鲁哈尔及储备站以外的 Boss；每名只计一次 Boss 进度。
+
+“任意枪械”按玩家实际用枪造成击杀来理解，不使用手雷、近战或环境伤害凑数。具体阵营、Boss 识别与武器类型必须对照真实 Runtime 的击杀/任务计数器口径实现并验证；若原生计数器会多算或漏算，需要在模组的计数层修正，而不是把这些偏差当成设计。
+
+### 5.3 解锁后要自动接任务吗？
+
+玩家撤离回到藏身处后，芙宁娜出现且《初次联系》处于可接取状态，由玩家主动点击接受。接取前不统计任务进度。
+
+### 5.4 文案是否按此版落地？
+
+中英文任务名、3.2 的书信、3.3 的背景、3.4 的接取与完成提示已获确认并采用。背景文案按游戏内可见的 `note`／档案页呈现；“亲爱的搭档”保留。文案中的“储备站”和“格鲁哈尔”对应任务触发地点与目标；完成提示刻意不提前说出陈千语的名字。
+
+### 5.5 其他边界
+
+本任务没有时限、没有失败条件；玩家即使阵亡也不清空已累计的有效击杀进度。任务不接受主动放弃（不可放弃），也不提供重置或重接入口。本任务以击杀进度为交付依据，不要求额外上交物品。
+
+## 6. 奖励对照
+
+| 奖励 | 数量 | 核对结果 |
+| --- | --- | --- |
+| 卢布 | 150,000 | 原生卢布货币，单格堆叠上限足够 |
+| 经验 | 2,500 EXP | 通过原生 Experience 奖励结算 |
+| 芙宁娜好感 | `+0.02` | 指向芙宁娜的 TraderStanding 奖励；不承诺直接升级忠诚等级 |
+| AFAK | 3 个 | SPT 4.1.6 基线数据：1×1，单格堆叠上限 1 |
+| Propital | 3 根 | SPT 4.1.6 基线数据：1×1，单格堆叠上限 1 |
+
+奖励应当只在首次正确交付时发放一次。只读核对的 SPT 4.1.6 物品模板为：卢布 `5449016a4bdc2d6f028b456f`、AFAK `60098ad7c2240c0fe85c570a`、Propital `5c0e530286f7747fa1419862`。最终发放路径与实机结果仍需在实现后验证，本稿不把它们写成已验证。
+
+## 7. 第一波验收标准（已确认，待执行与用户实测）
+
+- 新档进入：四位商人仍锁定，芙宁娜没有可接任务；未触发前不会误看到《初次联系》。
+- 触发边界：仅当次在储备站击杀格鲁哈尔并成功撤离，才触发芙宁娜解锁；其他地图击杀、同局阵亡或失踪不触发；同一次触发只记一次。
+- 开关边界：玩家重新进入游戏后，若已完成触发，则解锁与任务状态仍保留，不会退回。
+- 任务计数：接取后能分别识别任意地图、任意枪械造成的 10 名普通 Scav、10 名 PMC（含 Rogues）、1 名 Boss；三类按确认口径计数，不提前完成；玩家以 Scav 身份进入战局不计数。
+- 奖励：交付一次准确得到 150,000 卢布、2,500 EXP、芙宁娜 `+0.02`、AFAK ×3、Propital ×3；重登、重复交付尝试不透支奖励。
+- 连锁解锁：首次完成《初次联系》后只解锁陈千语；洛茜与刻俄柏仍未出现；陈千语个人委托不触发下一位。
+- 文本：中文客户端与英文客户端均无占位 key，任务说明、背景与提示语意一致。
+- 回归：四人全部解锁后，原有全物品目录、全钥匙 SICC、回购、跳蚤市场、价格与库存行为保持不变；原有服务端回退约定不被破坏。
+
+验收里的实际游戏内结果必须由用户本人测试后填写；当前一条也未验证。
+
+## 8. 实现核对项
+
+- 在 SPT 4.1.6 Runtime 中确认：击杀格鲁哈尔并成功撤离的触发点、主客机间结算时序、可持久保存“已触发”的位置，以及如何不依赖客户端 UI 状态。
+- 核对任意 Boss、Scav 子类、PMC、枪械击杀的原生条件字段与真实统计口径；不在没有验证时把设计口径直接当作已验证的运行时事实。
+- 核对芙宁娜解锁的可见时点，确保其余三人不提前出现，锁定商人的跳蚤市场与报价路径不泄漏。
+- 核对新任务 ID、TaskConditionCounters、QuestAssort（全小写 `started` / `success` / `fail`）、本地化 key 与奖励发放可以共存，且不影响原有全钥匙 SICC 的补丁失败降级约定。
+- 如需新的玩家档案持久化字段或向服务器写入状态，在实际操作玩家档案或游戏目录前说明字段、写入时机、备份、回滚方案，并按护栏取得对应授权；设计确认与代码实现不等于授权改动现有 profile 或安装副本。
+
+## 9. 当前状态与后续
+
+用户已于 2026-12-21 确认全部口径并授权在 `feat/first-contact` 分支实现。首版实现与独立审查、离线复跑已留在工作树中，未提交、未合并、未部署到游戏目录。
+
+已落地的首版：
+
+- 任务模板 ID 为 `f1c057a1c7e14b679a0b0001`；在服务端 `TemplateTable.Quests` 注入原生 `Elimination` 任务，目标为 10 名 Scav、10 名 PMC、1 名常规 Boss，并限定使用运行时扫描到的枪械根模板。
+- 原生任务奖励：150,000 卢布、2500 EXP、芙宁娜好感 +0.02、AFAK ×3、Propital ×3，以及指向现有凯伊记录（商人 ID `60cbe772fe891e0c2ad159c7`，后续显示资料待迁移为陈千语）的 `TraderUnlock`。
+- 四位商人的新的开局运行时 `UnlockedByDefault=false`；`QuestHelper.GetClientQuests` 的修正只隐藏四位商人未解锁时的任务。原生配置文件与商人稳定 ID 未改。
+- 撤离结算观察 `HandlePostRaidPmc` 的当次 `Results.Profile.Stats.Eft.Victims` 与 `Results.Result`；仅同局 `RezervBase`、击杀 `bossGluhar`（只认受害者 `Role=bossGluhar`，不按名字兜底；不把随从或玩家 Scav 计入）且 `SURVIVED` / `RUNNER` / `TRANSIT` 时解锁芙宁娜。解锁状态使用 SPT 原生 `TraderInfo.Unlocked`，无模组自建存档。
+- 两项新 Harmony 补丁都遵循 fail-soft：任一安装失败只跳过 First Contact，不阻断商人与普通报价加载。
+- 离线验证：服务端 Release 构建 0 warning / 0 error；测试 8/8 通过（原 6 项 + First Contact 2 项，含同名非 Boss 不按名字解锁、Boss 角色名单与枪械模板判定）；目录复现校验通过。独立审查另反编译核对了触发签名、可见性、解锁/奖励与客户端条件结构，详见 `docs/verification.md` 与 `docs/en/verification.md`。
+
+仍未验证（需用户本人游戏内确认）：新档四位商人的实际显示与锁定状态、击杀计数、Boss 名单与武器名单、触发时点、`Victims` 是否为当次战局列表、完成后陈千语解锁与奖励到账、跳蚤市场/直接交易锁定边界、旧档行为及重载后的持久化。README 与验证记录已同步当前功能说明、迁移警告（旧档商家已解锁不会被重新锁定，建议新档并备份）和实机验收清单；本模组不修改现有 profile 或安装目录中的运行配置。

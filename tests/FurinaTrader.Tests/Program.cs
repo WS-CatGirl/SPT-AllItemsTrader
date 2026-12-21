@@ -21,6 +21,8 @@ internal static class Program
         Run("catalog topology integrity", TestCatalogTopology);
         Run("241-key uniqueness", TestSiccKeys);
         Run("SICC rollback conditions", TestSiccRollback);
+        Run("First Contact trigger boundaries", TestFirstContactTrigger);
+        Run("First Contact targets and rewards", TestFirstContactObjectivesAndRewards);
 
         Console.WriteLine($"Tests: {_passed} passed, {_failed} failed.");
         return _failed == 0 ? 0 : 1;
@@ -192,6 +194,125 @@ internal static class Program
         Check(
             SiccRules.RequiresRollback(3, expected, 3, new[] { "a", "b", "c" }, true),
             "stash warnings must roll back");
+    }
+
+    private static void TestFirstContactTrigger()
+    {
+        Check(FirstContactRules.IsReserve("RezervBase"), "Reserve location must match");
+        Check(FirstContactRules.IsReserve("rezervbase"), "Reserve location must match case-insensitively");
+        Check(!FirstContactRules.IsReserve("Woods"), "Woods must not trigger the Reserve contact");
+
+        Check(FirstContactRules.IsSuccessfulExit(0), "SURVIVED must count as successful");
+        Check(FirstContactRules.IsSuccessfulExit(3), "Runner must count as successful");
+        Check(FirstContactRules.IsSuccessfulExit(5), "Transit must count as successful");
+        foreach (var failure in new int?[] { 1, 2, 4, null })
+        {
+            Check(!FirstContactRules.IsSuccessfulExit(failure), $"exit {failure?.ToString() ?? "null"} must not count as successful");
+        }
+
+        (string? Role, string? Name)[] glukhar = { ("bossGluhar", "Glukhar") };
+        (string? Role, string? Name)[] ordinary = { ("assault", "Scav") };
+        Check(
+            FirstContactRules.ShouldUnlockAfterRaid("RezervBase", 0, glukhar, false),
+            "Reserve + Glukhar + SURVIVED must unlock");
+        Check(
+            FirstContactRules.ShouldUnlockAfterRaid("RezervBase", 3, glukhar, false),
+            "Reserve + Glukhar + Runner must unlock");
+        Check(
+            FirstContactRules.ShouldUnlockAfterRaid("RezervBase", 5, glukhar, false),
+            "Reserve + Glukhar + Transit must unlock");
+        Check(
+            !FirstContactRules.ShouldUnlockAfterRaid("Woods", 0, glukhar, false),
+            "Glukhar on another map must not unlock");
+        Check(
+            !FirstContactRules.ShouldUnlockAfterRaid("RezervBase", 1, glukhar, false),
+            "Glukhar followed by death must not unlock");
+        Check(
+            !FirstContactRules.ShouldUnlockAfterRaid("RezervBase", 4, glukhar, false),
+            "Glukhar followed by MIA must not unlock");
+        Check(
+            !FirstContactRules.ShouldUnlockAfterRaid("RezervBase", 0, ordinary, false),
+            "ordinary Scav kill must not unlock");
+        Check(
+            !FirstContactRules.ShouldUnlockAfterRaid("RezervBase", 0, glukhar, true),
+            "already unlocked Furina must not retrigger");
+        Check(
+            !FirstContactRules.ShouldUnlockAfterRaid("RezervBase", 0, null, false),
+            "missing victim data must not unlock");
+        (string? Role, string? Name)[] sameNameOrdinary = { ("assault", "Glukhar") };
+        Check(
+            !FirstContactRules.ShouldUnlockAfterRaid("RezervBase", 0, sameNameOrdinary, false),
+            "a non-Glukhar role must not unlock just because its name matches");
+        (string? Role, string? Name)[] glukharGuard = { ("followerGluharAssault", "Glukhar") };
+        Check(
+            !FirstContactRules.ShouldUnlockAfterRaid("RezervBase", 0, glukharGuard, false),
+            "a Glukhar guard carrying the boss name must not unlock");
+        (string? Role, string? Name)[] glukharUpper = { ("BOSSGLUHAR", "") };
+        Check(
+            FirstContactRules.ShouldUnlockAfterRaid("RezervBase", 0, glukharUpper, false),
+            "boss role matching must be case-insensitive and ignore the victim name");
+        (string? Role, string? Name)[] mixedVictims = { ("assault", "Scav"), (null, "Glukhar"), ("bossGluhar", "Glukhar") };
+        Check(
+            FirstContactRules.ShouldUnlockAfterRaid("RezervBase", 0, mixedVictims, false),
+            "any Glukhar victim in the raid list must unlock");
+        (string? Role, string? Name)[] nullRole = { (null, "Glukhar") };
+        Check(
+            !FirstContactRules.ShouldUnlockAfterRaid("RezervBase", 0, nullRole, false),
+            "victims without a role must not unlock");
+        Check(
+            !FirstContactRules.ShouldUnlockAfterRaid(null, 0, glukhar, false),
+            "missing location must not unlock");
+    }
+
+    private static void TestFirstContactObjectivesAndRewards()
+    {
+        Check(FirstContactRules.QuestId.Length == 24, "quest id must be a 24-hex MongoId");
+        Check(FirstContactRules.QuestId.All(Uri.IsHexDigit), "quest id must be hexadecimal");
+        Check(FirstContactRules.ScavKills == 10, "Scav objective must be 10");
+        Check(FirstContactRules.PmcKills == 10, "PMC objective must be 10");
+        Check(FirstContactRules.BossKills == 1, "Boss objective must be 1");
+        Check(FirstContactRules.RewardRoubles == 150000, "rouble reward must be 150000");
+        Check(FirstContactRules.RewardExperience == 2500, "EXP reward must be 2500");
+        Check(FirstContactRules.RewardStanding == 0.02d, "Furina standing reward must be 0.02");
+        Check(FirstContactRules.RewardAfakCount == 3, "AFAK reward count must be 3");
+        Check(FirstContactRules.RewardPropitalCount == 3, "Propital reward count must be 3");
+
+        Check(FirstContactRules.BossRoles.Count == 12, "Boss role list must contain the 12 conventional bosses");
+        Check(FirstContactRules.BossRoles.Distinct(StringComparer.OrdinalIgnoreCase).Count() == 12, "Boss roles must be unique");
+        Check(FirstContactRules.BossRoles.Contains("bossGluhar"), "Glukhar must be a Boss target role");
+        Check(!FirstContactRules.BossRoles.Contains("followerGluharAssault"), "Glukhar guards must not be Boss targets");
+        Check(!FirstContactRules.BossRoles.Contains("exUsec"), "Rogues are PMC targets, not Boss targets");
+
+        Check(
+            FirstContactRules.IsFirearmTemplate("Item", "assaultRifle"),
+            "weapon root item with a weapon class is a firearm");
+        Check(
+            !FirstContactRules.IsFirearmTemplate("Node", "smg"),
+            "weapon base node must not be included");
+        Check(
+            !FirstContactRules.IsFirearmTemplate("Item", null),
+            "ordinary items without a weapon class must not be included");
+        Check(
+            !FirstContactRules.IsFirearmTemplate("Item", "   "),
+            "blank weapon class must not be included");
+        Check(
+            !FirstContactRules.IsFirearmTemplate("item", "assaultRifle"),
+            "only Item templates count as firearms");
+        Check(
+            FirstContactRules.IsFirearmTemplate("Item", "grenadeLauncher"),
+            "weapons with a non-standard weapon class are still firearms");
+        Check(
+            FirstContactRules.BossRoles.SequenceEqual(
+                new[]
+                {
+                    "bossBully", "bossGluhar", "bossKilla", "bossKojaniy", "bossSanitar", "bossTagilla",
+                    "bossKnight", "bossZryachiy", "bossBoar", "bossBoarSniper", "bossKolontay", "bossPartisan",
+                },
+                StringComparer.OrdinalIgnoreCase),
+            "Boss role list must match the approved 12 conventional bosses");
+        Check(
+            !FirstContactRules.BossRoles.Contains("bossTagillaAgro") && !FirstContactRules.BossRoles.Contains("bossKillaAgro"),
+            "event boss variants are outside the approved Boss target list");
     }
 
     private sealed class FakeAncestry : ITemplateAncestry

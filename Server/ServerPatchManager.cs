@@ -2,10 +2,14 @@ using System;
 using System.Collections.Generic;
 using SPTarkov.Common.Models.Logging;
 using SPTarkov.Server.Core.Controllers;
+using SPTarkov.Server.Core.Helpers.Quest;
 using SPTarkov.Server.Core.Models.Common;
 using SPTarkov.Server.Core.Models.Eft.Common;
 using SPTarkov.Server.Core.Models.Eft.Inventory;
 using SPTarkov.Server.Core.Models.Eft.ItemEvent;
+using SPTarkov.Server.Core.Models.Eft.Match;
+using SPTarkov.Server.Core.Models.Eft.Profile;
+using SPTarkov.Server.Core.Services.InRaid;
 
 namespace FurinaTrader.Server;
 
@@ -18,6 +22,8 @@ internal static class ServerPatchManager
 {
     private const string UnpackName = "SICC unpack patch";
     private const string SellPriceName = "sell-price fallback patch";
+    private const string FirstContactVisibilityName = "first-contact visibility patch";
+    private const string FirstContactTriggerName = "first-contact raid trigger patch";
 
     public static PatchInstallResult InstallUnpackPatch(
         ModEntry handler,
@@ -69,6 +75,72 @@ internal static class ServerPatchManager
                 $"Target={targetName}. Reason={ex.Message}",
                 ex);
             return new PatchInstallResult(SellPriceName, false, targetName, ex.Message);
+        }
+    }
+
+    public static PatchInstallResult InstallFirstContactVisibilityPatch(
+        FirstContactService service,
+        ISptLogger<ModEntry> logger)
+    {
+        var targetName = nameof(QuestHelper.GetClientQuests);
+        try
+        {
+            var target = PatchDiagnostics.RequireMethod(
+                typeof(QuestHelper),
+                targetName,
+                new[] { typeof(MongoId) });
+            FirstContactVisibilityPatch.Install(service, target);
+            return new PatchInstallResult(
+                FirstContactVisibilityName,
+                true,
+                PatchDiagnostics.Describe(target),
+                null);
+        }
+        catch (Exception ex)
+        {
+            logger.Warning(
+                $"[Furina-Trader] {FirstContactVisibilityName} unavailable; First Contact will be skipped, "
+                + $"traders remain enabled. Target={targetName}. Reason={ex.Message}",
+                ex);
+            return new PatchInstallResult(FirstContactVisibilityName, false, targetName, ex.Message);
+        }
+    }
+
+    public static PatchInstallResult InstallFirstContactTriggerPatch(
+        FirstContactService service,
+        ISptLogger<ModEntry> logger)
+    {
+        const string targetName = "HandlePostRaidPmc";
+        try
+        {
+            var target = PatchDiagnostics.RequireMethod(
+                typeof(LocationLifecycleService),
+                targetName,
+                new[]
+                {
+                    typeof(MongoId),
+                    typeof(SptProfile),
+                    typeof(PmcData),
+                    typeof(bool),
+                    typeof(bool),
+                    typeof(bool),
+                    typeof(EndLocalRaidRequestData),
+                    typeof(string),
+                });
+            FirstContactTriggerPatch.Install(service, target);
+            return new PatchInstallResult(
+                FirstContactTriggerName,
+                true,
+                PatchDiagnostics.Describe(target),
+                null);
+        }
+        catch (Exception ex)
+        {
+            logger.Warning(
+                $"[Furina-Trader] {FirstContactTriggerName} unavailable; First Contact will be skipped, "
+                + $"traders remain enabled. Target={targetName}. Reason={ex.Message}",
+                ex);
+            return new PatchInstallResult(FirstContactTriggerName, false, targetName, ex.Message);
         }
     }
 }

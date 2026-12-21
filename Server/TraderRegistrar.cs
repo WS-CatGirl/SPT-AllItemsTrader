@@ -47,6 +47,7 @@ internal sealed class TraderRegistrar
     public void RegisterLocaleTexts()
     {
         var siccId = FurinaConstants.SiccTemplateId;
+        var firstContactId = FirstContactRules.QuestId;
 
         foreach (var pair in _localeTable.Global)
         {
@@ -77,6 +78,17 @@ internal sealed class TraderRegistrar
                 data[$"{siccId} Name"] = LocalizationTexts.SiccName(language);
                 data[$"{siccId} ShortName"] = LocalizationTexts.SiccShortName(language);
                 data[$"{siccId} Description"] = LocalizationTexts.SiccDescription(language);
+
+                data[$"{firstContactId} name"] = FirstContactTexts.QuestName(language);
+                data[$"{firstContactId} description"] = FirstContactTexts.Description(language);
+                data[$"{firstContactId} note"] = FirstContactTexts.Note(language);
+                data[$"{firstContactId} acceptPlayerMessage"] = FirstContactTexts.Accept(language);
+                data[$"{firstContactId} startedMessageText"] = FirstContactTexts.Accept(language);
+                data[$"{firstContactId} successMessageText"] = FirstContactTexts.Success(language);
+                data[$"{firstContactId} declinePlayerMessage"] = FirstContactTexts.Decline(language);
+                data[$"{firstContactId} completePlayerMessage"] = FirstContactTexts.Success(language);
+                data[$"{firstContactId} changeQuestMessageText"] = FirstContactTexts.Change(language);
+                data[$"{firstContactId} failMessageText"] = FirstContactTexts.Fail(language);
 
                 return data;
             });
@@ -232,6 +244,11 @@ internal sealed class TraderRegistrar
             baseData.Nickname = definition.DisplayName;
             baseData.Avatar = definition.AvatarRoute;
             baseData.NextResupply = ResupplySeconds;
+            // New profiles start with all four traders locked. SPT still
+            // returns their TraderBase to the client, but hides locked offers
+            // on the flea and our visibility patch hides locked quests.
+            // Existing profiles keep an already-true TraderInfo.Unlocked value.
+            baseData.UnlockedByDefault = false;
             return baseData;
         }
         catch (Exception ex)

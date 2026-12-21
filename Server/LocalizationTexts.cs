@@ -24,8 +24,8 @@ internal static class LocalizationTexts
                 ? "钥匙商人：出售全部 241 把钥匙、原版 SICC 与全钥匙 SICC。"
                 : "Key trader: all 241 keys, the original SICC, and the All-Keys SICC.",
             TraderKind.Furina => chinese
-                ? "枪械与配件商人：出售全部可用枪械及武器配件，整枪按完整子物品树出售。"
-                : "Firearms and attachments trader: all available firearms and weapon attachments, with weapon presets sold as complete item trees.",
+                ? "突然来到塔科夫的枫丹明星。她谁也不认识，却仍习惯把求助说成一场优雅的试演。完成《初次联系》后，她愿意与你谈下一幕的合作。"
+                : "A star from Fontaine who suddenly arrived in Tarkov. She knows no one here, yet still wraps her need for help in an elegant trial. Complete \"First Contact\" and she will speak with you about the next act.",
             TraderKind.Kei => chinese
                 ? "弹药商人：出售全部子弹类弹药以及弹药盒/弹药包。"
                 : "Ammunition trader: all bullet-type ammunition plus ammo boxes and ammo packs.",
