@@ -129,6 +129,9 @@ internal static class TrustTakesTimeHandoverPatch
 /// <summary>Snapshots pre-raid FiR quantities and records post-settlement deltas.</summary>
 internal static class TrustTakesTimeRaidPatch
 {
+    // SPT 4.1.6 HandlePostRaidPmc parameters, validated by name at install time:
+    // __args: [0]=sessionId, [1]=fullServerProfile, [2]=scavProfile, [3]=isDead,
+    // [4]=isSurvived, [5]=isTransfer, [6]=request, [7]=locationName.
     private static TrustTakesTimeService? _service;
     private static bool _installed;
     private static Harmony? _harmony;

@@ -217,6 +217,12 @@ internal static class ServerPatchManager
                     typeof(EndLocalRaidRequestData),
                     typeof(string),
                 });
+            // Harmony binds these arguments positionally. Verify the SPT 4.1.6 names as well as
+            // the types above, so a future reordering degrades only quest 02 instead of misreading isDead.
+            PatchDiagnostics.RequireParameterNames(
+                target,
+                "sessionId", "fullServerProfile", "scavProfile", "isDead",
+                "isSurvived", "isTransfer", "request", "locationName");
             TrustTakesTimeRaidPatch.Install(service, target);
             logger.Info(
                 $"[Furina-Trader] trust-takes-time raid provenance patch installed: {PatchDiagnostics.Describe(target)}",

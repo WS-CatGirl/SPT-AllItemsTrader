@@ -21,6 +21,7 @@
     <Compile Include="../../Server/FirstContactRules.cs" Link="Server/FirstContactRules.cs" />
     <Compile Include="../../Server/FirstContactTexts.cs" Link="Server/FirstContactTexts.cs" />
     <Compile Include="../../Server/TrustTakesTimeRules.cs" Link="Server/TrustTakesTimeRules.cs" />
+    <Compile Include="../../Server/TrustTakesTimeStore.cs" Link="Server/TrustTakesTimeStore.cs" />
   </ItemGroup>
 
   <ItemGroup>

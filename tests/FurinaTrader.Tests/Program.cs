@@ -27,6 +27,7 @@ internal static class Program
         Run("First Contact contact message localization", TestFirstContactContactMessage);
         Run("quest templates omit empty Started/Success condition buckets", TestQuestTemplateConditionBuckets);
         Run("Trust Takes Time contract constants", TestTrustTakesTimeContract);
+        Run("Trust Takes Time sidecar defaults beside the server binaries", TestTrustTakesTimeSidecarRoot);
         Run("Trust Takes Time customs FiR qualification", TestTrustTakesTimeQualification);
         Run("Trust Takes Time quantity delta and accumulation", TestTrustTakesTimeDelta);
         Run("Trust Takes Time handover verdicts", TestTrustTakesTimeHandover);
@@ -478,6 +479,22 @@ Until I hear it from your own lips, the curtain stays down, and none of what you
         }
         Check(ThrowsArgumentOutOfRange(() => TrustTakesTimeRules.LocalId(-1)), "negative LocalId suffix must throw");
         Check(ThrowsArgumentOutOfRange(() => TrustTakesTimeRules.LocalId(10000)), "five-digit LocalId suffix must throw");
+    }
+
+    private static void TestTrustTakesTimeSidecarRoot()
+    {
+        var store = new TrustTakesTimeStore();
+        var path = store.GetPath("profile-1");
+        var expected = Path.Combine(
+            AppContext.BaseDirectory,
+            "user",
+            "profileData",
+            "profile-1",
+            TrustTakesTimeRules.SidecarModKey + ".json");
+        Check(Path.IsPathFullyQualified(path), "the default sidecar path must be absolute");
+        Check(path == expected, "the default sidecar root must be anchored to AppContext.BaseDirectory, not the process working directory");
+        Check(typeof(TrustTakesTimeStore).GetMethod("AddQualifiedCount") is null,
+            "the unused public AddQualifiedCount write bypass must not be reintroduced");
     }
 
     private static void TestTrustTakesTimeQualification()

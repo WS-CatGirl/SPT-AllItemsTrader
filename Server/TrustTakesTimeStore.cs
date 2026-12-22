@@ -26,7 +26,9 @@ public sealed class TrustTakesTimeStore
 
     public TrustTakesTimeStore(string? rootDirectory = null, Action<string>? logWarning = null)
     {
-        _rootDirectory = rootDirectory ?? Path.Combine("user", "profileData");
+        // Keep the default sidecar beside the server binaries instead of resolving it
+        // against whatever working directory the host process happens to inherit.
+        _rootDirectory = rootDirectory ?? Path.Combine(AppContext.BaseDirectory, "user", "profileData");
         _logWarning = logWarning;
     }
 
@@ -103,24 +105,6 @@ public sealed class TrustTakesTimeStore
 
     public int GetQualifiedCount(string profileId, string templateId) =>
         Load(profileId).QualifiedCounts.TryGetValue(templateId, out var count) ? Math.Max(0, count) : 0;
-
-    public int AddQualifiedCount(string profileId, string templateId, int delta)
-    {
-        if (delta <= 0)
-        {
-            return GetQualifiedCount(profileId, templateId);
-        }
-
-        lock (GetLock(profileId))
-        {
-            var progress = Load(profileId);
-            progress.QualifiedCounts.TryGetValue(templateId, out var current);
-            var updated = Math.Max(0, current) + delta;
-            progress.QualifiedCounts[templateId] = updated;
-            Save(profileId, progress);
-            return updated;
-        }
-    }
 
     private object GetLock(string profileId) =>
         _locks.GetOrAdd(profileId, static _ => new object());
