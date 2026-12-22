@@ -31,7 +31,9 @@ public static class TrustTakesTimeRules
     public const string LocalIdPrefix = "f1c057a1c7e14b679a0b";
     public const int LocalIdMaxSuffix = 9999;
 
-    public const string CustomsLocation = "Customs";
+    // SPT's post-raid locationName is the lowercased location id from ServerId.
+    // Customs' id is "bigmap"; "Customs" is only its display name.
+    public const string CustomsLocation = "bigmap";
     public const string ReserveLocation = FirstContactRules.ReserveLocation;
     public const string QuestImage = FirstContactRules.QuestImage;
 

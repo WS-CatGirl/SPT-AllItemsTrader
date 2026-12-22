@@ -507,13 +507,15 @@ Until I hear it from your own lips, the curtain stays down, and none of what you
         Check(!TrustTakesTimeRules.IsSuccessfulExit(4), "LEFT must not qualify");
         Check(!TrustTakesTimeRules.IsSuccessfulExit(null), "missing exit status must not qualify");
 
-        Check(TrustTakesTimeRules.IsCustoms("Customs"), "Customs must match");
-        Check(TrustTakesTimeRules.IsCustoms("customs"), "lowercase Customs must match");
+        Check(TrustTakesTimeRules.IsCustoms("bigmap"), "the production SPT Customs location id must match");
+        Check(TrustTakesTimeRules.IsCustoms("BigMap"), "Customs id casing must not matter");
+        Check(TrustTakesTimeRules.IsCustoms("BIGMAP"), "uppercase Customs id must match");
+        Check(!TrustTakesTimeRules.IsCustoms("Customs"), "the Customs display name is not the SPT location id");
         Check(!TrustTakesTimeRules.IsCustoms("RezervBase"), "Reserve is not the supply location");
         Check(!TrustTakesTimeRules.IsCustoms("Interchange"), "unrelated map must not qualify");
         Check(!TrustTakesTimeRules.IsCustoms(null), "missing location must not qualify");
         Check(TrustTakesTimeRules.IsReserve("RezervBase"), "Reserve match must reuse First Contact rules");
-        Check(!TrustTakesTimeRules.IsReserve("Customs"), "Customs is not Reserve");
+        Check(!TrustTakesTimeRules.IsReserve("bigmap"), "Customs is not Reserve");
         Check(TrustTakesTimeRules.IsReserve("rezervbase"), "Reserve must match case-insensitively");
 
         Check(TrustTakesTimeRules.IsActiveStatus(2), "Started must be active");
@@ -533,20 +535,21 @@ Until I hear it from your own lips, the curtain stays down, and none of what you
 
         foreach (var exit in new[] { 0, 3, 5 })
         {
-            Check(TrustTakesTimeRules.ShouldCountQualifiedItems(false, exit, "Customs", true),
-                $"active quest, alive PMC, Customs, exit {exit} must count");
-            Check(TrustTakesTimeRules.ShouldCountQualifiedItems(false, exit, "customs", true),
-                $"customs location must match case-insensitively for exit {exit}");
+            Check(TrustTakesTimeRules.ShouldCountQualifiedItems(false, exit, "bigmap", true),
+                $"active quest, alive PMC, Customs id, exit {exit} must count");
+            Check(TrustTakesTimeRules.ShouldCountQualifiedItems(false, exit, "BigMap", true),
+                $"Customs id must match case-insensitively for exit {exit}");
         }
 
-        Check(!TrustTakesTimeRules.ShouldCountQualifiedItems(true, 0, "Customs", true), "death must not count even with a success-shaped result");
-        Check(!TrustTakesTimeRules.ShouldCountQualifiedItems(false, 1, "Customs", true), "KILLED must not count");
-        Check(!TrustTakesTimeRules.ShouldCountQualifiedItems(false, 2, "Customs", true), "MISSINGINACTION must not count");
-        Check(!TrustTakesTimeRules.ShouldCountQualifiedItems(false, 4, "Customs", true), "LEFT must not count");
-        Check(!TrustTakesTimeRules.ShouldCountQualifiedItems(false, null, "Customs", true), "missing exit must not count");
+        Check(!TrustTakesTimeRules.ShouldCountQualifiedItems(true, 0, "bigmap", true), "death must not count even with a success-shaped result");
+        Check(!TrustTakesTimeRules.ShouldCountQualifiedItems(false, 1, "bigmap", true), "KILLED must not count");
+        Check(!TrustTakesTimeRules.ShouldCountQualifiedItems(false, 2, "bigmap", true), "MISSINGINACTION must not count");
+        Check(!TrustTakesTimeRules.ShouldCountQualifiedItems(false, 4, "bigmap", true), "LEFT must not count");
+        Check(!TrustTakesTimeRules.ShouldCountQualifiedItems(false, null, "bigmap", true), "missing exit must not count");
+        Check(!TrustTakesTimeRules.ShouldCountQualifiedItems(false, 0, "Customs", true), "Customs display name must not count as a location id");
         Check(!TrustTakesTimeRules.ShouldCountQualifiedItems(false, 0, "RezervBase", true), "Reserve must not count supplies");
         Check(!TrustTakesTimeRules.ShouldCountQualifiedItems(false, 0, null, true), "missing location must not count");
-        Check(!TrustTakesTimeRules.ShouldCountQualifiedItems(false, 0, "Customs", false), "inactive quest must not count");
+        Check(!TrustTakesTimeRules.ShouldCountQualifiedItems(false, 0, "bigmap", false), "inactive quest must not count");
     }
 
     private static void TestTrustTakesTimeDelta()
