@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using FurinaTrader.Server;
 using FurinaTrader.Shared;
 
@@ -23,6 +24,8 @@ internal static class Program
         Run("SICC rollback conditions", TestSiccRollback);
         Run("First Contact trigger boundaries", TestFirstContactTrigger);
         Run("First Contact targets and rewards", TestFirstContactObjectivesAndRewards);
+        Run("First Contact contact message localization", TestFirstContactContactMessage);
+        Run("quest templates omit empty Started/Success condition buckets", TestQuestTemplateConditionBuckets);
         Run("Trust Takes Time contract constants", TestTrustTakesTimeContract);
         Run("Trust Takes Time customs FiR qualification", TestTrustTakesTimeQualification);
         Run("Trust Takes Time quantity delta and accumulation", TestTrustTakesTimeDelta);
@@ -317,6 +320,82 @@ internal static class Program
         Check(
             !FirstContactRules.BossRoles.Contains("bossTagillaAgro") && !FirstContactRules.BossRoles.Contains("bossKillaAgro"),
             "event boss variants are outside the approved Boss target list");
+
+        Check(FirstContactRules.QuestImage == "/files/quest/icon/default.jpg",
+            "First Contact must reference an existing quest image instead of an empty URL");
+        Check(TrustTakesTimeRules.QuestImage == FirstContactRules.QuestImage,
+            "quest 02 must use the same existing quest image");
+        Check(FirstContactRules.LocalId(100) == "f1c057a1c7e14b679b000100",
+            "First Contact level condition id must remain stable");
+        Check(FirstContactRules.LocalId(110) == "f1c057a1c7e14b679b000110",
+            "First Contact Scav objective locale id must match the generated condition id");
+        Check(FirstContactRules.LocalId(120) == "f1c057a1c7e14b679b000120",
+            "First Contact PMC objective locale id must match the generated condition id");
+        Check(FirstContactRules.LocalId(130) == "f1c057a1c7e14b679b000130",
+            "First Contact Boss objective locale id must match the generated condition id");
+        var firstContactLocaleIds = new[] { 100, 110, 120, 130 }
+            .Select(FirstContactRules.LocalId)
+            .ToList();
+        Check(firstContactLocaleIds.Distinct(StringComparer.OrdinalIgnoreCase).Count() == firstContactLocaleIds.Count,
+            "First Contact objective locale ids must be unique");
+        Check(firstContactLocaleIds.All(id => id.Length == 24 && id.All(Uri.IsHexDigit)),
+            "First Contact objective locale ids must be valid 24-hex MongoIds");
+        Check(ThrowsArgumentOutOfRange(() => FirstContactRules.LocalId(-1)), "negative First Contact id suffix must throw");
+        Check(ThrowsArgumentOutOfRange(() => FirstContactRules.LocalId(10000)), "five-digit First Contact id suffix must throw");
+    }
+
+    private static void TestFirstContactContactMessage()
+    {
+        Check(!string.IsNullOrWhiteSpace(FirstContactRules.MessageLocaleKey),
+            "First Contact message locale key must not be blank");
+        Check(!string.Equals(FirstContactRules.MessageLocaleKey, FirstContactRules.QuestId, StringComparison.Ordinal),
+            "message locale key must not collide with the quest id");
+
+        const string expectedZh = """
+哦？你居然真的从储备站活着走出来了。Glukhar 倒下的动静，我在这儿都听得一清二楚——别误会，这可不是在夸你。只是……这片陌生的土地不会为任何人鼓掌，我总得为自己找一位还靠得住的搭档。而你的表现，勉强值得我把下一句话说完。
+
+我替你留了一份试炼，叫《初次联系》。它可不会自己开场——我可没有替你点头。若你愿意赴约，就亲自来我面前，把这份约定亲口应下。
+
+在你开口之前，这场试炼不会揭幕，你之后的表现也一笔都不会算数。别让我等太久呀，我亲爱的候选人。至于报酬……只要你把这场戏演好，一枚卢布都不会少。
+""";
+        const string expectedEn = """
+Oh? So you really did walk out of Reserve alive. I heard Glukhar fall from all the way over here—do not mistake that for praise. It is simply that this unfamiliar land will not applaud anyone, and I need a partner I can still count on. Your performance was... just barely enough to earn my next sentence.
+
+I have left a trial for you: First Contact. It will not begin on its own—and I certainly will not answer for you. If you intend to come, come to me in person and give me your word.
+
+Until I hear it from your own lips, the curtain stays down, and none of what you do afterward will count. Do not keep me waiting too long, my dear prospective partner. As for your reward... play your part well, and not a single rouble will be missing.
+""";
+
+        string Normalize(string text) => text.Replace("\r\n", "\n");
+
+        Check(Normalize(FirstContactTexts.ContactMessage("ch")) == Normalize(expectedZh),
+            "Chinese First Contact message must match the confirmed copy");
+        Check(Normalize(FirstContactTexts.ContactMessage("zh-CN")) == Normalize(expectedZh),
+            "Chinese language variants must use the Chinese message");
+        Check(Normalize(FirstContactTexts.ContactMessage("en")) == Normalize(expectedEn),
+            "English First Contact message must match the confirmed copy");
+        Check(FirstContactTexts.ContactMessage("en") != FirstContactTexts.ContactMessage("ch"),
+            "Chinese and English messages must differ");
+        Check(Normalize(FirstContactTexts.ContactMessage("de")) == Normalize(expectedEn),
+            "non-Chinese languages must fall back to English");
+        Check(expectedZh.Contains("Glukhar", StringComparison.Ordinal), "Chinese copy must use the English Glukhar name");
+        Check(expectedEn.Contains("Glukhar", StringComparison.Ordinal), "English copy must name Glukhar");
+
+        var zh = new Dictionary<string, string>();
+        FirstContactTexts.Apply(zh, "ch");
+        Check(zh.TryGetValue(FirstContactRules.MessageLocaleKey, out var zhMessage),
+            "First Contact Apply must publish the message key for Chinese");
+        Check(Normalize(zhMessage!) == Normalize(expectedZh),
+            "First Contact Apply must publish the Chinese message under the shared key");
+
+        var en = new Dictionary<string, string>();
+        FirstContactTexts.Apply(en, "en");
+        Check(en.TryGetValue(FirstContactRules.MessageLocaleKey, out var enMessage),
+            "First Contact Apply must publish the message key for English");
+        Check(Normalize(enMessage!) == Normalize(expectedEn),
+            "First Contact Apply must publish the English message under the shared key");
+        Check(en.ContainsKey($"{FirstContactRules.QuestId} name"),
+            "publishing the message key must not replace the native quest text keys");
     }
 
     private static void TestTrustTakesTimeContract()
@@ -573,6 +652,34 @@ internal static class Program
         {
             return true;
         }
+    }
+
+    private static void TestQuestTemplateConditionBuckets()
+    {
+        foreach (var file in new[] { "FirstContactService.cs", "TrustTakesTimeService.cs" })
+        {
+            var source = File.ReadAllText(FindRepositoryFile(Path.Combine("Server", file)));
+            Check(Regex.IsMatch(source, @"Conditions\s*=\s*new\s+QuestConditionTypes\s*\{"), $"{file} should build an explicit Conditions block");
+            Check(Regex.IsMatch(source, @"\bAvailableForStart\s*=\s*startConditions\b"), $"{file} should keep AvailableForStart conditions");
+            Check(Regex.IsMatch(source, @"\bAvailableForFinish\s*=\s*finishConditions\b"), $"{file} should keep AvailableForFinish conditions");
+            Check(Regex.IsMatch(source, @"\bFail\s*=\s*new\s+List<QuestCondition>\s*\(\s*\)"), $"{file} should keep Fail conditions");
+            Check(!Regex.IsMatch(source, @"\b(?:Started|Success)\s*=\s*new\s+List<QuestCondition>\s*\(\s*\)"),
+                $"{file} must not send empty Started/Success condition buckets; the client advances empty buckets on its own");
+        }
+    }
+
+    private static string FindRepositoryFile(string relativePath)
+    {
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        {
+            var candidate = Path.Combine(directory.FullName, relativePath);
+            if (File.Exists(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        throw new FileNotFoundException($"Could not find {relativePath} above {AppContext.BaseDirectory}");
     }
 
     private sealed class FakeAncestry : ITemplateAncestry

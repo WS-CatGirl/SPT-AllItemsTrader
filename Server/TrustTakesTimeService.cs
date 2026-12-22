@@ -531,7 +531,7 @@ internal sealed class TrustTakesTimeService
             FailMessageText = questKey + " failMessageText",
             TraderId = FurinaId,
             Location = "any",
-            Image = string.Empty,
+            Image = TrustTakesTimeRules.QuestImage,
             Type = QuestTypeEnum.Elimination,
             Side = "Pmc",
             AcceptanceAndFinishingSource = "eft",
@@ -544,12 +544,13 @@ internal sealed class TrustTakesTimeService
             IsKey = false,
             KeyQuest = false,
             Status = 0,
+            // Do not add empty "Started" or "Success" condition lists here.
+            // The client treats an empty condition bucket as already satisfied
+            // and advances the quest state without sending an accept request.
             Conditions = new QuestConditionTypes
             {
-                Started = new List<QuestCondition>(),
                 AvailableForStart = startConditions,
                 AvailableForFinish = finishConditions,
-                Success = new List<QuestCondition>(),
                 Fail = new List<QuestCondition>(),
             },
             Rewards = new Dictionary<string, List<Reward>>

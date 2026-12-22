@@ -10,6 +10,7 @@ using SPTarkov.Server.Core.Models.Eft.Common.Tables;
 using SPTarkov.Server.Core.Models.Eft.Match;
 using SPTarkov.Server.Core.Models.Eft.Profile;
 using SPTarkov.Server.Core.Models.Enums;
+using SPTarkov.Server.Core.Services.Commerce;
 using SPTarkov.Server.Core.Models.Spt.Tables;
 using SPTarkov.Server.Core.Utils.Json;
 
@@ -37,17 +38,20 @@ internal sealed class FirstContactService
     private readonly TemplateTable _templateTable;
     private readonly TraderHelper _traderHelper;
     private readonly ProfileHelper _profileHelper;
+    private readonly MailSendService _mailSendService;
 
     public FirstContactService(
         ISptLogger<ModEntry> logger,
         TemplateTable templateTable,
         TraderHelper traderHelper,
-        ProfileHelper profileHelper)
+        ProfileHelper profileHelper,
+        MailSendService mailSendService)
     {
         _logger = logger;
         _templateTable = templateTable;
         _traderHelper = traderHelper;
         _profileHelper = profileHelper;
+        _mailSendService = mailSendService;
     }
 
     public bool Registered { get; private set; }
@@ -145,6 +149,7 @@ internal sealed class FirstContactService
                 "[Furina-Trader] First Contact triggered: Reserve + Glukhar + successful exit; Furina is now unlocked. "
                 + "The quest is available for the player to accept.",
                 null);
+            TrySendContactMessage(sessionId);
             return true;
         }
         catch (Exception ex)
@@ -154,6 +159,34 @@ internal sealed class FirstContactService
                 + ex.Message,
                 ex);
             return false;
+        }
+    }
+
+    /// <summary>
+    /// Leaves a localized, attachment-free private message in Furina's native
+    /// dialogue after the one-time unlock. A message failure is logged as a
+    /// warning only: the unlock and the native raid settlement stay intact.
+    /// </summary>
+    private void TrySendContactMessage(MongoId sessionId)
+    {
+        try
+        {
+            _mailSendService.SendLocalisedNpcMessageToPlayer(
+                sessionId,
+                FurinaId,
+                MessageType.NpcTraderMessage,
+                FirstContactRules.MessageLocaleKey,
+                null);
+            _logger.Info(
+                "[Furina-Trader] First Contact message queued in Furina's dialog; the quest is not auto-accepted.",
+                null);
+        }
+        catch (Exception ex)
+        {
+            _logger.Warning(
+                "[Furina-Trader] Furina is unlocked, but the First Contact message could not be queued; "
+                + "the raid settlement is unaffected. " + ex.Message,
+                null);
         }
     }
 
@@ -323,7 +356,7 @@ internal sealed class FirstContactService
             FailMessageText = questKey + " failMessageText",
             TraderId = FurinaId,
             Location = "any",
-            Image = string.Empty,
+            Image = FirstContactRules.QuestImage,
             Type = QuestTypeEnum.Elimination,
             Side = "Pmc",
             AcceptanceAndFinishingSource = "eft",
@@ -336,12 +369,13 @@ internal sealed class FirstContactService
             IsKey = false,
             KeyQuest = false,
             Status = 0,
+            // Do not add empty "Started" or "Success" condition lists here.
+            // The client treats an empty condition bucket as already satisfied
+            // and advances the quest state without sending an accept request.
             Conditions = new QuestConditionTypes
             {
-                Started = new List<QuestCondition>(),
                 AvailableForStart = startConditions,
                 AvailableForFinish = finishConditions,
-                Success = new List<QuestCondition>(),
                 Fail = new List<QuestCondition>(),
             },
             Rewards = new Dictionary<string, List<Reward>>
@@ -434,6 +468,5 @@ internal sealed class FirstContactService
         };
     }
 
-    private static MongoId LocalId(int suffix) =>
-        new($"f1c057a1c7e14b679b00{suffix:D4}");
+    private static MongoId LocalId(int suffix) => new(FirstContactRules.LocalId(suffix));
 }

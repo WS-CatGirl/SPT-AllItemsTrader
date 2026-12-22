@@ -33,6 +33,7 @@ public static class TrustTakesTimeRules
 
     public const string CustomsLocation = "Customs";
     public const string ReserveLocation = FirstContactRules.ReserveLocation;
+    public const string QuestImage = FirstContactRules.QuestImage;
 
     public const int ScavKills = 20;
     public const int PmcKills = 15;

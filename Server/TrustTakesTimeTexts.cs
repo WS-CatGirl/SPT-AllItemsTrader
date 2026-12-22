@@ -89,6 +89,21 @@ But... that audience hiding in the shadows finally seems willing to show themsel
     private const string ZhFail = "信任一旦破碎，可没那么容易拼回去。";
     private const string EnFail = "Trust, once broken, is not so easily pieced back together.";
 
+    private const string ZhPrerequisiteObjective = "完成《初次联系》";
+    private const string EnPrerequisiteObjective = "Complete First Contact";
+    private const string ZhScavObjective = "使用任意枪械在储备站击杀 20 名 Scav";
+    private const string EnScavObjective = "Eliminate 20 Scavs on Reserve using any firearm";
+    private const string ZhPmcObjective = "使用任意枪械在储备站击杀 15 名 PMC";
+    private const string EnPmcObjective = "Eliminate 15 PMCs on Reserve using any firearm";
+    private const string ZhGlukharObjective = "使用任意枪械在储备站击杀 2 次 Glukhar";
+    private const string EnGlukharObjective = "Eliminate Glukhar 2 times on Reserve using any firearm";
+    private const string ZhWaterObjective = "在海关找到并上交 0.6升瓶装水 ×3（需为战局内找到）";
+    private const string EnWaterObjective = "Find and hand over Bottle of water (0.6L) ×3 from Customs (Found in Raid)";
+    private const string ZhSugarObjective = "在海关找到并上交 一包糖 ×3（需为战局内找到）";
+    private const string EnSugarObjective = "Find and hand over Pack of sugar ×3 from Customs (Found in Raid)";
+    private const string ZhMilkObjective = "在海关找到并上交 炼乳罐头 ×2（需为战局内找到）";
+    private const string EnMilkObjective = "Find and hand over Can of condensed milk ×2 from Customs (Found in Raid)";
+
     public static string QuestName(string? language) =>
         LocalizationTexts.IsChinese(language) ? ZhQuestName : EnQuestName;
 
@@ -113,6 +128,27 @@ But... that audience hiding in the shadows finally seems willing to show themsel
     public static string Fail(string? language) =>
         LocalizationTexts.IsChinese(language) ? ZhFail : EnFail;
 
+    public static string PrerequisiteObjective(string? language) =>
+        LocalizationTexts.IsChinese(language) ? ZhPrerequisiteObjective : EnPrerequisiteObjective;
+
+    public static string ScavObjective(string? language) =>
+        LocalizationTexts.IsChinese(language) ? ZhScavObjective : EnScavObjective;
+
+    public static string PmcObjective(string? language) =>
+        LocalizationTexts.IsChinese(language) ? ZhPmcObjective : EnPmcObjective;
+
+    public static string GlukharObjective(string? language) =>
+        LocalizationTexts.IsChinese(language) ? ZhGlukharObjective : EnGlukharObjective;
+
+    public static string WaterObjective(string? language) =>
+        LocalizationTexts.IsChinese(language) ? ZhWaterObjective : EnWaterObjective;
+
+    public static string SugarObjective(string? language) =>
+        LocalizationTexts.IsChinese(language) ? ZhSugarObjective : EnSugarObjective;
+
+    public static string MilkObjective(string? language) =>
+        LocalizationTexts.IsChinese(language) ? ZhMilkObjective : EnMilkObjective;
+
     public static void Apply(IDictionary<string, string> data, string language)
     {
         var id = TrustTakesTimeRules.QuestId;
@@ -126,5 +162,13 @@ But... that audience hiding in the shadows finally seems willing to show themsel
         data[$"{id} completePlayerMessage"] = Success(language);
         data[$"{id} changeQuestMessageText"] = Change(language);
         data[$"{id} failMessageText"] = Fail(language);
+
+        data[TrustTakesTimeRules.LocalId(100)] = PrerequisiteObjective(language);
+        data[TrustTakesTimeRules.LocalId(110)] = ScavObjective(language);
+        data[TrustTakesTimeRules.LocalId(120)] = PmcObjective(language);
+        data[TrustTakesTimeRules.LocalId(130)] = GlukharObjective(language);
+        data[TrustTakesTimeRules.WaterHandoverConditionId] = WaterObjective(language);
+        data[TrustTakesTimeRules.SugarHandoverConditionId] = SugarObjective(language);
+        data[TrustTakesTimeRules.MilkHandoverConditionId] = MilkObjective(language);
     }
 }

@@ -18,6 +18,7 @@ using SPTarkov.Server.Core.Models.Eft.ItemEvent;
 using SPTarkov.Server.Core.Models.Spt.Config;
 using SPTarkov.Server.Core.Models.Spt.Tables;
 using SPTarkov.Server.Core.Routers;
+using SPTarkov.Server.Core.Services.Commerce;
 using SPTarkov.Server.Core.Services.Modding.Custom;
 using SPTarkov.Server.Core.Utils;
 
@@ -56,6 +57,7 @@ public sealed class ModEntry : IOnLoad
         RagfairConfig ragfairConfig,
         TraderHelper traderHelper,
         ProfileHelper profileHelper,
+        MailSendService mailSendService,
         EventOutputHolder eventOutputHolder)
     {
         _logger = logger;
@@ -81,7 +83,8 @@ public sealed class ModEntry : IOnLoad
             logger,
             templateTable,
             traderHelper,
-            profileHelper);
+            profileHelper,
+            mailSendService);
         _trustTakesTimeService = new TrustTakesTimeService(
             logger,
             templateTable,
