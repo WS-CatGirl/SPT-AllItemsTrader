@@ -1,55 +1,66 @@
 # Verification and acceptance
 
-> This document records the offline checks performed, automated core-rule tests, items not yet verified in game, and the in-game acceptance checklist for you to run.
+> This document distinguishes **offline verification**, the **deployed build**, and **in-game acceptance by the user**. Offline builds and automated rule tests can be repeated by the developer; in-game results come from the user's actual feedback on the `18a5953` build. The developer did not start the game, the launcher, or SPT-start-check, and did not perform in-game acceptance on the user's behalf.
 >
-> Related docs: [Configuration and pricing rules](configuration.md) · [Compatibility](compatibility.md) · [Main README](../../README.en.md)
+> 中文: [docs/verification.md](../verification.md)
 
-[中文](../verification.md)
+## 1. Current status
 
-## Offline checks performed
+- Acceptance target: **`18a5953059ce66dced8de4d04206215f235e8cbb`** on `feat/first-contact`. It includes the `feat/trust-takes-time` work merged through PR #5 (the `bigmap` fix in `b766790`, mainline quest 02, the private message, and earlier review follow-ups). PR #6 is still not merged into `main`; reviewers decide the review state after re-checking.
+- At 21:56 on 2026-12-23 (UTC+8), with the user's authorization, after stopped processes and a backup, the `18a5953` server Release build was deployed locally: server DLL 154,624 bytes, SHA-256 `406CB8BDF5701D9B1091D72407D9034F7EAA698F3C7340D3482ADAA0BC7C3675`. Client source has not changed since the 2026-12-22 build; the installed client DLL remains in use (SHA-256 `79740AF03984E81E423417C58170DAAD630597C0A28F8FB0F2ECB76316043943`). Runtime `Data/config.jsonc` remains `B069310ABC501FFFB5AFD1FCC297D6E631CDF18436E562659891607BBBF9DF53` and was not overwritten with the repository default.
+- Deployment backup: `E:\Escape From Takov\work\backup\trust-takes-time-bigmap-18a5953-20261223-215642`.
+- **User in-game acceptance: passed.** On 2026-12-23 the user confirmed on a new save that mainline quests 01 and 02, the native Chen Qianyu unlock, and the flea-market lock boundary passed. **No step of the critical native flows was skipped with Skipper.** Earlier runs that used Skipper to advance testing are auxiliary records only, not native-flow acceptance.
+- The current new-save unlock chain reaches only **Furina → Chen Qianyu**. Unlock quests for Rossi and Ceobo are not implemented yet.
 
-- `dotnet build .\FurinaTrader.Server.csproj -c Release`: succeeded with 0 warnings, 0 errors.
-- `dotnet build .\FurinaTrader.Client.csproj -c Release`: succeeded with 0 warnings, 0 errors.
-- `dotnet run --project .\tests\FurinaTrader.Tests\FurinaTrader.Tests.csproj -c Release`: 6 core-rule tests passed (config parsing and `enable_mode_items` binding, pricing fallback and rounding, four-trader classification, `catalog.json` topology integrity, 241-key uniqueness, SICC rollback conditions).
-- `python .\tools\check_catalog.py`: passed; regenerates `catalog.json` / `sicc-keys.json` in a temporary directory and compares parsed JSON with the committed files in `Server\Data` without touching workspace data.
-- A Python check compared `Server\Data\catalog.json` against the local 4.1.6 baseline data:
-  - the 4469 root candidates exactly match items whose `_type=Item` and prefab path is non-empty;
-  - every node template exists, parent indices are topologically ordered, and every node's `basePrice` follows the baseline price rules;
-  - 4113 roots have complete baseline prices and contain 5979 records; all 4469 roots contain 6340 records; 354 single-root candidates and 5 child nodes of composite presets lack a baseline price (after applying `fallbackPrice` all 4469 roots / 6340 records can be offered; with the SICC that is 4470 root offers and 6341 item records);
-  - all 233 nodes added for the 7 armour roots (20 locked plates) and 213 ammo packs (213 cartridges) have a baseline price, with correct parent indices and slots;
-  - 241 keys are unique and equal the Key-class descendant set; the custom SICC/trader IDs do not collide with baseline data; all four trader IDs are unique;
-  - after parent-chain routing, baseline roots / item records are: Rossi 243 / 243, Furina 2169 / 3215, Kei 413 / 626, Ceobo 1645 / 2257.
-- Using the built `FurinaTrader.Server.dll` to call `JsonSerializer.Deserialize<ModConfig>` offline: the repository's shipped `config.jsonc` parses as `enable_mode_items=False`; the copy in the local install directory, already set to `true`, parses as `enable_mode_items=True`. This verifies the `[JsonPropertyName("enable_mode_items")]` fix (the old code lacked the attribute, so the field never bound and the log kept printing false).
-- Client IL check: `TradingGridView.ApplyFilter` calls `ItemSorter.Sort(IEnumerable<Item>)` and immediately stores the result with `stloc.0`; the call to `PinSiccFirst(List<Item>)` inserted by the transpiler preserves stack balance. Even if the old `TraderDealScreen.PrepareTraderGrid` postfix changed that method's return value, the second `ItemSorter.Sort` inside `ApplyFilter` would overwrite it; it has therefore been replaced by the pin inside `ApplyFilter`.
-- **Buyback coverage (added this round)**: a node-by-node check of the baseline catalogue confirms that, after adding `CompoundItem` and `Flyer`, every node of all 4469 root offers matches the four traders' `items_buy.category` (previously 4304 / 4469). The custom All-Keys SICC's chain `RandomLootContainer → SearchableItem → CompoundItem → Item` is also covered. All four `traders\*.json` files have 38 unique categories, an empty `items_buy_prohibited`, and `buy_price_coef = 50` on all four loyalty levels.
-- **Buyback supply-price patch (added this round)**: `TraderController.GetItemPrices` assigns the shared `GetAllStaticPrices()` dictionary directly to the response's `Prices`, so the postfix fills only a copied dictionary and leaves the shared cache and `CurrencyCourses` untouched. It applies only to the four custom trader IDs, fills only missing or ≤ 0 entries, and never uses `priceOverrides` / `priceMultiplier`. The baseline data has 359 catalogue nodes with a missing/zero handbook price; the patch's candidate set covers every catalogue node plus the custom SICC.
-- **Flea-market seller registration (added this round)**: verified against SPT 4.1.6 `RagfairHelper.GetDisplayableAssorts`, `RagfairServer.RefreshTraderOffers` and `RagfairOfferGenerator.GenerateFleaOffersForTrader` that the flea market only handles traders registered in `RagfairConfig.Traders`. This mod loads at `OnLoadOrder.TraderRegistration + 99999` (399999), before `RagfairCallbacks` (`TypePriority = 900000`, `OnLoadAsync → ragfairServer.Load()`); adding the four IDs after trader registration therefore lets SPT generate trader flea offers at startup and resupply. `ragfair.json` is not modified; see the user-side record below.
-- No game DLL is copied; default `bin\Release\` contains only self-built artifacts and `Data\`.
+## 2. Offline verification (re-run on 2026-12-24)
 
-## Not yet verified (must be confirmed by you in game)
+- `dotnet build .\FurinaTrader.Server.csproj -c Release`: passed, 0 warnings / 0 errors.
+- `dotnet build .\FurinaTrader.Client.csproj -c Release`: passed, 0 warnings / 0 errors.
+- `dotnet run --project .\tests\FurinaTrader.Tests\FurinaTrader.Tests.csproj -c Release`: **15 passed / 0 failed**. Covers quest templates, the empty-condition-bucket regression, reward and unlock boundaries, boss/firearm matching, `bigmap`/casing/Reserve isolation, handover provenance checks, the sidecar default root, and more.
+- `python .\tools\check_catalog.py`: passed.
+- `git diff --check`: passed (LF/CRLF notices only; no whitespace errors).
+- Earlier read-only inspection of SPT metadata confirmed that the 4th parameter (index 3) of `HandlePostRaidPmc` is named `isDead`, followed by `isSurvived` and `isTransfer`; the provenance hooks validate all eight parameter names before installation and skip only quest 02 on failure without blocking other features.
 
-- The mod author did not start the game, launcher or SPT server for runtime testing, and has not performed an in-game purchase, unpack or stash check.
-- User-side run record (local time, 2026-12-19): after fixing the casing of the `QuestAssort` keys, the single-trader version started successfully; the log shows the client requesting its avatar and the offer list `getTraderAssort/50a657066b26143f24f86f09`. Purchase, unpack and stash checks are still unverified.
-- User-side run record (local time, 2026-12-20 early morning, four-trader build `51ba686`): the user confirmed that all four traders appear and open normally, and that the All-Keys SICC is the first entry in Rossi's default offer list.
-- User-side run record (local time, 2026-12-20 afternoon, flea-seller build `b325054`): the user confirmed that the modded items that could not be found before, such as the BlackDivison night-vision device, now appear on the flea market. A read-only check of the local 15:52 server startup log by the mod author showed `Catalogue mode: runtime`, the four trader registrations, `Flea market: registered 4 traders as sellers via RagfairConfig.Traders`, and no `ragfair`/`flea`-related warning or error. **The flea offers from each trader, flea-banned items and the All-Keys SICC have not each been confirmed yet, and delivery after a flea purchase has not been verified.**
-- The 38-category buyback coverage, the supply-price fallback patch, the baseline/live switch of `enable_mode_items`, the `enabled` master switch, `fallbackPrice` and the overrides still need item-by-item in-game checks from the checklist below; the mod author has only checked offline data, logs and code paths.
-- Comment/trailing-comma tolerance in `config.jsonc` has been verified by offline deserialization; the running game's parser can still be confirmed from the new log (`enable_mode_items=true` and `Catalogue mode: runtime`).
-- Other client Harmony interactions (confirmation UI, cancel, error fallback message, UI refresh after the SICC is consumed) have not yet been confirmed in game; the `TradingGridView.ApplyFilter` first-position ordering was confirmed by the user on the four-trader build.
-- Full runtime coexistence with the server/client and `BlueheadsAIOTrader` is unverified; user-side logs show both loading in the same startup in the old version, but the four-trader version and interactions such as buying and unpacking have not been specifically tested.
-- Loading/scrolling performance of 4470 root offers in the trader UI under load was not measured.
-- Keeping an existing `RagfairConfig.Traders` entry while logging a warning on a duplicate ID, listing all four IDs in the success log, and the flea-market prerequisite note are wrap-up changes from 2026-12-20. These logging and documentation adjustments have not been re-tested in game; the registration logic itself is unchanged.
+## 3. User in-game acceptance (2026-12-23, `18a5953` build)
 
-## In-game acceptance checklist (for you to run)
+### 3.1 Mainline quest 01, “First Contact”
 
-1. Before launching, confirm backups and install paths. After launch search the server log for `[Furina-Trader]`: expect `Config loaded: enabled=true, enable_mode_items=true` (the installed config has live mode enabled), `Catalogue mode: runtime`, an `Assort summary (runtime)` line, four `Registered trader <key>` lines, `Registered traders=4` and `perTrader=[rossi=…, furina=…, kei=…, ceobo=…]`. There should be no `Fatal error`. The BepInEx log should show the plugin loading.
-2. The trader list should show four new traders — "洛茜 (Rossi)", "芙宁娜 (Furina)", "凯伊 (Kei)", "刻俄柏 (Ceobo)" — each with its own name and avatar, and descriptions by locale. In baseline mode expect about 243 / 2169 / 413 / 1645 roots; in live mode the counts follow the mods loaded at startup.
-3. Open 洛茜 (Rossi): keys, the original SICC and the custom "All-Keys SICC" should be there; the All-Keys SICC should be the first item in the default list (if you search/filter inside the trader UI and the result contains it, it should still be pinned to the front). Check that the original SICC is on Rossi and does not appear on Ceobo.
-4. Spot-check 芙宁娜 (Furina): a gun with attachments and ammo in its magazine. Spot-check 凯伊 (Kei): an ammo pack (for example `ammo_box_556x45_xx_m193ball` should contain its full ammo stack) and a single bullet item. Spot-check 刻俄柏 (Ceobo): armour/helmet with plates (for example the completed `item_equipment_helmet_6b47covered_winter`) and the previously unpriced `endlessBackpack` (now priced using `fallbackPrice`).
-5. Verify live scan: the log should show `Catalogue mode: runtime`, and `Assort summary (runtime)`'s `perTrader` counts and roots should reflect the mods loaded. Check whether items registered by other mods before the scan appear under the appropriate category trader; roots with no matching chain go to Ceobo. This item verifies that `enable_mode_items=true` now actually takes effect.
-6. **Buyback test (added this round)**: open any trader and sell, through the native sell flow, a `CompoundItem` or flyer item that previously could not be sold (for example any container/box or a `Flyer` descendant). Then try an item with no positive handbook price, such as `endlessBackpack` (`56e294cdd2720b603a8b4575`) or a purchased All-Keys SICC. A quote should appear and the sale should pay `floor(fallbackPrice × 50%)` (15000 roubles by default; the same for the All-Keys SICC); items with a positive handbook price still use handbook × 50%. Changing `priceOverrides` / `priceMultiplier` must not change sell prices; depleted-durability items and containers holding loose items must still be rejected. The server log should contain `Sell-price fallback patch installed: ...`.
-7. Buy Rossi's All-Keys SICC with enough roubles (1,759,720 roubles at the default multiplier 1.0). In the stash its right-click menu should offer "Unpack" and no "Open"; it should not offer Unpack in a raid. Click Unpack: a confirmation dialog should appear. Cancel and verify the SICC is still there with no new keys.
-8. Confirm with enough free stash space: you should receive 241 keys (including 3 quest keys, 14 keycards and the 1×2 `item_key_labyrinth_torch`), all non-FiR, duplicates of keys you already own included, and the SICC is gone.
-9. Fill the stash, buy another SICC and try to unpack: expect a not-enough-space message, no new keys and the SICC kept. Free space and retry successfully.
-10. Change `Data\config.jsonc` to test `fallbackPrice` (for example 12345), `priceOverrides`, `stockOverrides` and `excludedTemplates`; restart and confirm they take effect with matching log stats. Set `enable_mode_items` to `false` and confirm the log shows bundled mode; set `enabled` to `false` and confirm the four traders and the SICC are gone. Restore your desired config afterwards.
-11. Uninstall test: remove both installed directories and restart; the temporary template and the four traders should be gone (profiles and baseline data are untouched).
-12. **Flea-market verification (added this round)**: first confirm that `dynamic.blacklist.traderItems` in SPT's `ragfair.json` is `false` (this mod relies on that value; when it is `true`, SPT may skip some trader offers according to `CanSellOnRagfair`). After entering the Hideout, search by item for the BlackDivison night-vision device that could not be found before, or other modded/vanilla items; trader offers from the matching seller should appear. You can also spot-check offers from each trader, and — with `dynamic.blacklist.traderItems=false` — flea-banned items and the All-Keys SICC. The server log should contain `Flea market: seller IDs active in RagfairConfig.Traders:` followed on the same line by `rossi=…`, `furina=…`, `kei=…` and `ceobo=…`. Try buying one offer to confirm delivery. If an item does not appear, first check that switch and whether the log contains `ragfair-no_trader_assorts_cant_generate_flea_offers` or any warning containing `flea`.
+- A new save starts with all four traders locked; old saves are not relocked or migrated.
+- Killing the regular Glukhar on Reserve (the user reported the actual target as `bossGluhar`) and extracting successfully unlocks Furina for the first time; the first-unlock NPC message appears normally and **is not sent a second time**. Earlier negative-boundary tests (death, MIA, LEFT not qualifying, and so on) passed.
+- After unlocking, the quest appears and is **accepted manually**; it is not auto-accepted and does not incorrectly show “in progress” before acceptance. The default quest-panel image and the Simplified Chinese/English objective strings are correct.
+- Firearm kill counters for different bosses, Scavs, and player Scavs were verified across five maps including Factory, Reserve, and Labs; the quest can be completed, and the completion popup content and timing are correct.
+- First-clear rewards are correct: 150,000 roubles, 2,500 EXP, +0.02 Furina standing, AFAK ×3, and Propital ×3. Completing “First Contact” unlocks no new trader.
+- Negative-boundary tests, duplicate-reward protection, and persistence after relogging all passed.
+
+### 3.2 Mainline quest 02, “Trust Takes Time - 01”
+
+- The quest appears after completing “First Contact” and can be accepted manually.
+- **Real Customs FiR provenance**: after the user extracted successfully from a real Customs raid with the required FiR supplies, `QualifiedCounts` in the provenance sidecar `SPT_Runtime\user\profileData\<profileId>\furina-trader-trust-takes-time.json` showed a positive delta. A read-only check of the test save's sidecar early on 2026-12-24 showed `Version = 1` and `QualifiedCounts["5448fee04bdc2dbc018b4567"] = 3` (0.6L water bottle ×3).
+- A normal manual `HandoverQuest` passes the provenance guard; insufficient stash or qualified-count requests are rejected without consuming items.
+- Reserve-only firearm kills (non-empty `WeapClass`) for Scavs, PMCs, and Glukhar count correctly, and the quest can be completed.
+- First-clear rewards are correct: 300,000 roubles, 4,000 EXP, +0.03 Furina standing, Grizzly ×2, and eTG-change ×2. The native **`TraderUnlock`** for Chen Qianyu fires on first completion and only once. Duplicate-reward and negative-boundary tests passed; progress survives relogging.
+
+### 3.3 Flea-market lock boundary
+
+- **Final re-test (new save, `18a5953` build)**: locked traders' offers do not appear in flea-market search results and cannot be purchased; no visible offer bypassing the lock was found.
+- Evidence boundary: the server does not filter `RagfairConfig.Traders` offers by `Trader.Unlocked`; what was verified is that a locked trader cannot be bought from through the flea market. **An earlier old-build screenshot showed offers marked “locked” as visible but not purchasable**; that historical record is kept separate from the final “not shown” result. The exact search keywords, per-item target traders, and raw screenshots were not included with the final test summary and are not invented here.
+
+## 4. Not separately retested / evidence limits
+
+- The final acceptance result is based on the user's own reports (in conversation and the PR summary). The developer did not operate the game or read complete game logs line by line; only the results explicitly reported by the user are recorded above.
+- Skipper was used only in early development testing to skip steps and is not evidence of native-flow acceptance. “Native flow passed” is limited to the critical paths of the final acceptance not using Skipper.
+- Provenance is a per-template cumulative **FiR net-increase ledger**, not item-instance tracking or anti-cheat. Bringing in old FiR supplies without bringing them back can under-count but never over-count; the credit is not bound to a specific item instance. Known boundaries remain in [Mainline quest 02 specification](../design/trust-takes-time.md).
+- Old saves, languages other than `ch`/English, other map/weapon combinations, and extreme concurrent/IO failure cases were not separately retested this round; the code keeps fail-soft and warning-only paths.
+- Automated tests verify rule and template invariants and cannot replace a real game client; passing section 2 means offline checks only.
+
+## 5. Historical fixes
+
+- Empty `Started` / `Success` condition buckets made the client show an unaccepted quest as “in progress”; the empty buckets were removed and a regression test was added.
+- An old build wrongly unlocked Chen Qianyu on completion of quest 01; the current reward has no `TraderUnlock`, and Chen Qianyu is unlocked only by the first completion of quest 02.
+- The default quest image and Chinese/English objective texts were added. AFAK, Propital, Grizzly, and eTG-change do not stack, so each appears as separate reward entries; this is not duplicate granting.
+- The provenance sidecar's default root is `AppContext.BaseDirectory\user\profileData`, relative to the server binaries rather than the process CWD; the provenance patch validates all eight `HandlePostRaidPmc` parameter names before installation.
+- The Customs location condition uses SPT's real location ID `bigmap` (display name `Customs`), with casing and `RezervBase` isolation regressions.
+
+## 6. Rollback
+
+This deployment replaced only the server mod DLL. To roll back, stop the process and copy the backed-up old server `FurinaTrader.Server.dll` from `E:\Escape From Takov\work\backup\trust-takes-time-bigmap-18a5953-20261223-215642` back to `E:\Escape From Takov\SPT_Runtime\user\mods\Furina-Trader\`. The test profile was replaced with the template after the user's authorization; the old profile was not separately backed up, and the install-directory backup does not contain the player profile.

@@ -17,6 +17,11 @@
     <Compile Include="../../Server/PricingRules.cs" Link="Server/PricingRules.cs" />
     <Compile Include="../../Server/TraderRouting.cs" Link="Server/TraderRouting.cs" />
     <Compile Include="../../Server/SiccRules.cs" Link="Server/SiccRules.cs" />
+    <Compile Include="../../Server/LocalizationTexts.cs" Link="Server/LocalizationTexts.cs" />
+    <Compile Include="../../Server/FirstContactRules.cs" Link="Server/FirstContactRules.cs" />
+    <Compile Include="../../Server/FirstContactTexts.cs" Link="Server/FirstContactTexts.cs" />
+    <Compile Include="../../Server/TrustTakesTimeRules.cs" Link="Server/TrustTakesTimeRules.cs" />
+    <Compile Include="../../Server/TrustTakesTimeStore.cs" Link="Server/TrustTakesTimeStore.cs" />
   </ItemGroup>
 
   <ItemGroup>

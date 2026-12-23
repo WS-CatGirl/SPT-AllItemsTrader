@@ -41,12 +41,14 @@ public static class TraderDefinitions
         "芙宁娜",
         "Furina");
 
+    // Display-only migration: the public name is Chen Qianyu, while the
+    // technical TraderKind, data key, avatar filename and trader ID stay Kei.
     public static readonly TraderDefinition Kei = new(
         TraderKind.Kei,
         "kei",
         new MongoId(FurinaConstants.KeiTraderId),
-        "凯伊",
-        "Kei");
+        "陈千语",
+        "Chen Qianyu");
 
     public static readonly TraderDefinition Ceobo = new(
         TraderKind.Ceobo,

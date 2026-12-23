@@ -47,7 +47,6 @@ internal sealed class TraderRegistrar
     public void RegisterLocaleTexts()
     {
         var siccId = FurinaConstants.SiccTemplateId;
-
         foreach (var pair in _localeTable.Global)
         {
             var language = pair.Key;
@@ -77,6 +76,9 @@ internal sealed class TraderRegistrar
                 data[$"{siccId} Name"] = LocalizationTexts.SiccName(language);
                 data[$"{siccId} ShortName"] = LocalizationTexts.SiccShortName(language);
                 data[$"{siccId} Description"] = LocalizationTexts.SiccDescription(language);
+
+                FirstContactTexts.Apply(data, language);
+                TrustTakesTimeTexts.Apply(data, language);
 
                 return data;
             });
@@ -232,6 +234,11 @@ internal sealed class TraderRegistrar
             baseData.Nickname = definition.DisplayName;
             baseData.Avatar = definition.AvatarRoute;
             baseData.NextResupply = ResupplySeconds;
+            // New profiles start with all four traders locked. SPT still
+            // returns their TraderBase to the client, but hides locked offers
+            // on the flea and our visibility patch hides locked quests.
+            // Existing profiles keep an already-true TraderInfo.Unlocked value.
+            baseData.UnlockedByDefault = false;
             return baseData;
         }
         catch (Exception ex)
