@@ -503,8 +503,8 @@ Until I hear it from your own lips, the curtain stays down, and none of what you
         Check(TrustTakesTimeRules.IsSuccessfulExit(3), "RUNNER (Run Through) must qualify");
         Check(TrustTakesTimeRules.IsSuccessfulExit(5), "TRANSIT must qualify");
         Check(!TrustTakesTimeRules.IsSuccessfulExit(1), "KILLED must not qualify");
-        Check(!TrustTakesTimeRules.IsSuccessfulExit(2), "MISSINGINACTION must not qualify");
-        Check(!TrustTakesTimeRules.IsSuccessfulExit(4), "LEFT must not qualify");
+        Check(!TrustTakesTimeRules.IsSuccessfulExit(2), "LEFT must not qualify");
+        Check(!TrustTakesTimeRules.IsSuccessfulExit(4), "MISSINGINACTION must not qualify");
         Check(!TrustTakesTimeRules.IsSuccessfulExit(null), "missing exit status must not qualify");
 
         Check(TrustTakesTimeRules.IsCustoms("bigmap"), "the production SPT Customs location id must match");

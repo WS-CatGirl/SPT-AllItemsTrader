@@ -1,6 +1,6 @@
 # 主线任务 02 规格：《信任是需要时间的-01》 / Trust Takes Time - 01
 
-> **状态：首版实现与离线验证完成，已提交并推送到 `feat/trust-takes-time`，尚未合入 `main`。** 本机当前部署的是 2026-12-22 22:43 按授权备份后安装的 `d9fbafe` 构建（服务端 Release 与按未改客户端源码重新构建的客户端 DLL；规则测试 15 passed / 0 failed，含空条件桶修复、私信与第一次审查跟进）。**PR #5 的 Request Changes 指出任务 02 的海关地点规则误用显示名 `Customs`，必须匹配 SPT 4.1.6 `HandlePostRaidPmc` 实际收到的地点 ID `bigmap`；该修复已离线验证并提交、推送到 `feat/trust-takes-time`，但尚未部署、尚未实机验证，因此当前已部署构建的真实海关 FiR 净增量不会进入侧车。** 本规格记录 2026-12-21 用户确认的方向与口径；游戏内行为只以用户本人实际反馈为准。
+> **状态：实现、离线验证与用户实机验收完成（2026-12-23，`18a5953` 构建，2026-12-23 21:56 按授权备份后部署到本机；关键原生流程未使用 Skipper）。** 本规格记录 2026-12-21 用户确认的方向与口径。PR #5 已合入 `feat/trust-takes-time` 的 `b766790`（把海关地点从显示名 `Customs` 修正为 SPT 实际 ID `bigmap`）及此前的任务 02、空条件桶修复、私信与第一次审查跟进；PR #6 的 head 为 `18a5953`，尚未合入 `main`。用户已在新档上实测通过：手动接取、真实海关 FiR 来源追踪与侧车正增量、正常 `HandoverQuest` 来源校验与拒绝路径、储备站限定枪械击杀、奖励与陈千语原生解锁、重复发奖/持久化/负面边界。2026-12-24 凌晨只读核对测试档侧车 `Version=1`、`QualifiedCounts["5448fee04bdc2dbc018b4567"]=3`。离线复跑：服务端/客户端 Release 0 warning / 0 error，15 passed / 0 failed，目录校验通过。游戏内行为以用户本人实际反馈为准，证据见 [验证与验收](../verification.md)。
 
 ## 1. 定位与前置
 
@@ -72,10 +72,10 @@
 - **降级约定**：可见性、手交守卫与战局来源三个补丁分别校验目标签名；战局来源补丁在安装前还会按 SPT 4.1.6 的参数名校验 `HandlePostRaidPmc`（`sessionId, fullServerProfile, scavProfile, isDead, isSurvived, isTransfer, request, locationName`，索引 3 即 `isDead`），避免 Harmony 按位置绑定后把布尔参数读错。任一校验不可用时只跳过任务 02，不阻断《初次联系》、四位商人、全钥匙 SICC、回购与报价加载。每个运行时钩子捕获并记录自己的异常。
 - **无额外依赖**：未新增 NuGet 包，未复制第三方代码或资源，未新增客户端补丁。游戏内任务按钮、原生中文/英文文本与原生完成奖励仍由 SPT 任务系统处理。
 
-## 5. 已知边界（离线阶段）
+## 5. 已知边界
 
-- 客户端是否按预期统计 `Location + Glukhar + Weapon` 组合、`AnyPmc` 是否覆盖 Rogues、跨局后原生 `TaskConditionCounters` 是否累计完整，必须由游戏内验证确认；离线只能核对模板字段与 SPT 数据类型。
-- 来源追踪按成功海关结算后的 **FiR 净增量**累计（不是逐件标记来源），依赖服务器最终 PMC 库存中的 FiR 标记；因此带已有 FiR 物资入场却没有带回、同时找到同数量的新物资时可能少计，但不会多计。物品拆分、合并、带入后消耗等客户端行为可能影响数量差与 `SpawnedInSession`，应重点测试。
+- 客户端是否按预期统计 `Location + Glukhar + Weapon` 组合、`AnyPmc` 是否覆盖 Rogues、跨局后原生 `TaskConditionCounters` 是否累计完整，已由用户 2026-12-23 在 `18a5953` 上实机验证通过；离线阶段只核对模板字段与 SPT 数据类型。
+- 来源追踪按成功海关结算后的 **FiR 净增量**累计（不是逐件标记来源），依赖服务器最终 PMC 库存中的 FiR 标记；因此带已有 FiR 物资入场却没有带回、同时找到同数量的新物资时可能少计，但不会多计。用户已在真实海关成功撤离场景实测到正增量；极端拆分、合并、带入后消耗等客户端行为未逐项单独复测。
 - **合格额度是每模板累计的数量账本，不与具体物品实例绑定**：`EvaluateHandover` 只校验库存与 `cumulativeQualified - alreadyHanded >= requested`，不追溯当前交付物是否就是当初计入的那一件。若已计入额度的物资之后被卖掉、丢弃或消耗，而额度仍保留，玩家之后在库存中持有任意同模板的 FiR 物品（例如市场购买来的 FiR 物品），在库存数量足够且剩余额度覆盖本次手交时仍可通过守卫。购买来的物品本身不计入来源进度，但也不会消除已累计的额度。因此这是手交流程的来源约束，不是反作弊，也不保证每件交付物都来自海关。
 - SPT 服务端信任正常客户端上传的击杀进度与完成请求。本模组的手交前缀能阻止未满足来源/模板/FiR 的普通手交请求，但不以反作弊客户端为防护目标。
-- 当前本机部署的是 2026-12-22 22:43 按用户授权备份后安装的 `d9fbafe` 构建（服务端 Release 与按未改客户端源码重新构建的客户端 DLL；规则测试 15 passed / 0 failed），供用户继续实机验收。**PR #5 的 Request Changes 已确认并修复**：`TrustTakesTimeRules.CustomsLocation` 之前误写为显示名 `Customs`，而 SPT 4.1.6 `EndLocalRaidAsync` 从 `ServerId` 截取并转小写后传给 `HandlePostRaidPmc` 的是实际地点 ID `bigmap`（本地 `bigmap/base.json`：`Id="bigmap"`, `Name="Customs"`）；已把常量改为 `bigmap`，保留大小写不敏感匹配，不依赖显示名别名，并在 `TestTrustTakesTimeQualification` 中改用 `bigmap`/`BigMap`/`BIGMAP`、增加显示名 `Customs` 不匹配的负向断言、保留 `RezervBase`/`rezervbase` 与海关的隔离断言。修复已离线验证（服务端与客户端 Release 0 warning / 0 error，15 passed / 0 failed，目录复现校验与 `git diff --check` 通过），已提交并推送到 `feat/trust-takes-time`，但**尚未部署、未实机验证**；需等用户结束当前任务 01 的实机测试并另行确认部署。最新离线结果以 `docs/verification.md` 为准。任务面板默认配图与前置/击杀/手交条件的中英文文案早已补齐；2026-12-22 另行移除了任务模板中的空 `Started`/`Success` 条件桶并补充回归。开发者没有启动游戏或启动器；2026-12-22 仅单独启动过服务端做只读接口核对，之后按用户明确授权用测试模板替换新档。实机验收清单见 [验证与验收](../verification.md)。
+- **最终验收记录**：2026-12-23 21:56 按授权备份（`E:\Escape From Takov\work\backup\trust-takes-time-bigmap-18a5953-20261223-215642`）并部署 `18a5953` 服务端构建后，用户在新档实测通过任务 02 全流程。`TrustTakesTimeRules.CustomsLocation` 已为实际 ID `bigmap`（保留大小写不敏感，不依赖显示名别名）；离线回归 15 passed / 0 failed，目录校验与 `git diff --check` 通过。开发者没有启动游戏或启动器；2026-12-22 仅单独启动过服务端做只读接口核对，之后按用户明确授权用测试模板替换新档。实机证据见 [验证与验收](../verification.md)。

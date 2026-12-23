@@ -37,6 +37,6 @@ Not in the default baseline mode: it reads only the packaged 4.1.6 `catalog.json
 
 ## Coexistence with other mods
 
-- This mod neither depends on nor modifies `BlueheadsAIOTrader`. Running both side by side has not been specifically tested; duplicate offers are expected if you do. Full runtime coexistence with the server/client and `BlueheadsAIOTrader` is unverified (see [Verification and acceptance](verification.md#not-yet-verified-must-be-confirmed-by-you-in-game)).
+- This mod neither depends on nor modifies `BlueheadsAIOTrader`. Running both side by side has not been specifically tested; duplicate offers are expected if you do. Full runtime coexistence with the server/client and `BlueheadsAIOTrader` is unverified (see the evidence-limits section in [Verification and acceptance](verification.md)).
 - SVM only changes the vanilla Fence `UpdateTime`, so there is currently no timer conflict (see [Refresh timer and compatibility](#refresh-timer-and-compatibility)). Other SVM trader options (price or quantity multipliers, etc.) can still affect this mod's offers and have not been specifically tested in game.
 - Other mods that add or mutate templates, presets or price tables are subject to the load-timing notes in [Catalogue modes and mod load timing](#catalogue-modes-and-mod-load-timing). Live scan is not a blanket compatibility guarantee.

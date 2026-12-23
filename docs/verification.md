@@ -1,97 +1,66 @@
 # 验证与验收
 
-> 本文档记录已完成的离线检查、核心规则自动化测试、尚未在游戏内验证的项目，以及需要由你本人执行的游戏内验收清单。
+> 本文记录**离线验证**、**已部署构建**与**用户本人实机验收**。三者不是同一件事：构建和自动化规则测试可以由开发者离线重复；游戏内结果来自用户在 `18a5953` 构建上的实际反馈。开发者没有启动游戏、启动器或 SPT-start-check，也没有代替用户做游戏内验收。
 >
-> 相关文档：[配置与商品规则](configuration.md) · [兼容性](compatibility.md) · [主 README](../README.md)
+> English: [docs/en/verification.md](en/verification.md)
 
-[English](en/verification.md)
+## 1. 当前状态
 
-## 已做的离线检查
+- 验收对象：`feat/first-contact` 的 **`18a5953059ce66dced8de4d04206215f235e8cbb`**。它包含已通过 PR #5 合入的 `feat/trust-takes-time` 工作（`b766790` 的 `bigmap` 修复以及此前的主线 02、私信和审查跟进）。PR #6 仍未合入 `main`，评审状态由审查者复核后决定。
+- 2026-12-23 21:56（UTC+8），在用户授权、停止进程并完成备份后，将 `18a5953` 的服务端 Release 构建部署到本机：服务端 DLL 154,624 字节，SHA-256 `406CB8BDF5701D9B1091D72407D9034F7EAA698F3C7340D3482ADAA0BC7C3675`。客户端源码自 2026-12-22 的构建以来未改动，继续使用当时安装的 DLL（SHA-256 `79740AF03984E81E423417C58170DAAD630597C0A28F8FB0F2ECB76316043943`）。运行时 `Data/config.jsonc` 保持 `B069310ABC501FFFB5AFD1FCC297D6E631CDF18436E562659891607BBBF9DF53`，未被仓库默认配置覆盖。
+- 部署备份：`E:\Escape From Takov\work\backup\trust-takes-time-bigmap-18a5953-20261223-215642`。
+- **用户实机验收结论：通过。** 2026-12-23，用户在新档上确认主线 01、主线 02、陈千语原生解锁与跳蚤市场锁定边界均通过；**关键原生流程没有使用 Skipper 跳过**。更早使用 Skipper 推进测试的记录仅作辅助，不计为原生流程验收。
+- 当前新档解锁链只实现到 **芙宁娜 → 陈千语**。洛茜与刻俄柏的解锁任务尚未实现。
 
-- `dotnet build .\FurinaTrader.Server.csproj -c Release`：成功，0 警告 0 错误。
-- `dotnet build .\FurinaTrader.Client.csproj -c Release`：成功，0 警告 0 错误。
-- `dotnet run --project .\tests\FurinaTrader.Tests\FurinaTrader.Tests.csproj -c Release`：15 项核心规则测试通过（最新一次为 2026-12-22 深夜修复 `bigmap` 后复跑，仍为 15 passed / 0 failed；此前为 2026-12-22 晚间第一次审查跟进后复跑；在 14:30 部署的 13 项基础上，先新增首次解锁私信的本地化测试，后又新增 `Trust Takes Time sidecar defaults beside the server binaries` 回归，检查默认侧车根锚定 `AppContext.BaseDirectory`、路径为绝对路径且不再暴露未使用的 `AddQualifiedCount`；其中还包括 2026-12-22 新增的任务模板空条件桶回归；配置解析与 `enable_mode_items` 绑定、定价回退与四舍五入、四类商人归类、`catalog.json` 拓扑完整性、241 把钥匙唯一性、SICC 回滚条件，以及 `feat/first-contact` 新增的 First Contact 触发边界与目标/奖励两项；后者覆盖 12 个 Boss 角色名单、`bossGluhar` 角色大小写不敏感且不按名字兜底、随从/同名非 Boss 不解锁、`IsFirearmTemplate` 对 `Item` 类型与 `WeapClass` 的判定等；再加 `feat/trust-takes-time` 的 5 项 Trust Takes Time 测试（含新增的默认侧车根目录回归），覆盖确定性 ID、来源差分触发边界、手交资格及已交数量上限、`AllowHandover` 的 FiR 净来源证明边界）。
-- `python .\tools\check_catalog.py`：通过；在临时目录重新生成 `catalog.json` / `sicc-keys.json`，与 `Server\Data` 中的提交版本做 JSON 语义比较，不覆盖工作区数据。
-- 用 Python 将 `Server\Data\catalog.json` 与本机 4.1.6 的基准数据逐项核对：
-  - 4469 个候选根商品与「`_type=Item` 且 prefab 路径非空」集合完全一致；
-  - 每个节点模板存在、父子索引拓扑正确、节点 `basePrice` 与基准价格回退规则一致；
-  - 4113 个原本可完整定价的根商品含 5979 条记录；全部 4469 个根商品含 6340 条记录；354 个单根候选和 5 个复合预设子件节点缺价（应用 `fallbackPrice` 后全部 4469 个根、6340 条记录可上架，加 SICC 后共 4470 个根商品、6341 条物品记录）；
-  - 7 个护甲根补入的 20 个锁定插板子件与 213 个弹药包补入的 213 个弹药子件（共 233 个节点）全部有基准价，父索引与槽位正确；
-  - 241 把钥匙无重复且与 Key 类后代集合一致；自定义 SICC 模板 ID、四位商人 ID 与基准数据无冲突；四个商人 ID 唯一；
-  - 按父链归类后，基准根报价 / 物品记录分别为：洛茜 243 / 243、芙宁娜 2169 / 3215、陈千语（技术键 `kei`）413 / 626、刻俄柏 1645 / 2257。
-- 使用构建出的 `FurinaTrader.Server.dll` 离线调用 `JsonSerializer.Deserialize<ModConfig>`：仓库随包 `config.jsonc` 解析为 `enable_mode_items=False`；本机安装目录中已改为 `true` 的配置解析为 `enable_mode_items=True`。这验证了 `[JsonPropertyName("enable_mode_items")]` 的修复（旧代码没有该 attribute，导致该字段从未绑定，日志仍会打印 false）。
-- 客户端 IL 核对：`TradingGridView.ApplyFilter` 在调用 `ItemSorter.Sort(IEnumerable<Item>)` 后紧接 `stloc.0`；Transpiler 在调用后插入的 `PinSiccFirst(List<Item>)` 调用保持栈平衡。旧的 `TraderDealScreen.PrepareTraderGrid` Postfix 即使改变了该方法的返回值，也会被 `ApplyFilter` 里的二次 `ItemSorter.Sort` 覆盖，因此已改为在 `ApplyFilter` 内固定。
-- **回购覆盖（本轮新增）**：对基准目录逐节点验证，加入 `CompoundItem` 与 `Flyer` 后，4469 个根报价的全部节点均命中四位商人的 `items_buy.category`（此前 4304 / 4469）；自定义全钥匙 SICC 的父链 `RandomLootContainer → SearchableItem → CompoundItem → Item` 也在类别内。四个 `traders\*.json` 的 `items_buy.category` 均为 38 个且无重复，`items_buy_prohibited` 为空，四级 `buy_price_coef` 均为 50。
-- **回购供给价补丁（本轮新增）**：核对 `TraderController.GetItemPrices` 把共享的 `GetAllStaticPrices()` 字典直接赋给响应的 `Prices`，所以后置补丁只在复制出的字典里补值，不修改共享缓存或 `CurrencyCourses`；只对四个自定义商人 ID 生效，只填缺失或 ≤ 0 的条目，且不使用 `priceOverrides` / `priceMultiplier`。基准数据有 359 个目录节点的 handbook 价缺失/为 0，补丁候选集合覆盖目录全部节点和自定义 SICC。
-- **跳蚤市场卖家注册（本轮新增）**：核对 SPT 4.1.6 的 `RagfairHelper.GetDisplayableAssorts`、`RagfairServer.RefreshTraderOffers` 与 `RagfairOfferGenerator.GenerateFleaOffersForTrader`，跳蚤市场只处理 `RagfairConfig.Traders` 中登记的商人。本模组加载时机为 `OnLoadOrder.TraderRegistration + 99999`（399999），早于 `RagfairCallbacks` 的 `TypePriority = 900000`（`OnLoadAsync → ragfairServer.Load()`）；因此在四位商人注册完成后写入其 ID 即可让 SPT 在启动和补货时生成交易商跳蚤报价。未修改 `ragfair.json`；用户侧实机确认见下。
-- **First Contact 独立审查（`feat/first-contact`，离线，未实机）**：审查者用 ilspycmd 反编译本机 SPT 4.1.6 服务端与客户端 `Assembly-CSharp.dll`，逐项核对：
-  - 触发签名：`LocationLifecycleService.HandlePostRaidPmc(MongoId, SptProfile, PmcData, bool, bool, bool, EndLocalRaidRequestData, string)` 的 8 个参数与 `FirstContactTriggerPatch` 的 `__args[0]/[1]/[6]/[7]` 对应一致；PMC 路径调用后才执行 `SaveProfileAsync`，因此后缀里的解锁会随本次结算写入存档。`ExitStatus` 枚举为 `SURVIVED=0, KILLED=1, LEFT=2, RUNNER=3, MISSINGINACTION=4, TRANSIT=5`，规则里的 0/3/5 与已批准口径一致。
-  - 可见性：`QuestHelper.GetClientQuests` 只检查 `pmcProfile.TradersInfo.ContainsKey(quest.TraderId)`，并不检查 `TraderInfo.Unlocked`；所以 `FirstContactVisibilityPatch` 的 `ref __result` 过滤是必需的，且只过滤四位自建商人在未解锁时的任务。`QuestHelper.CompleteQuest` 内部也会调用 `GetClientQuests`，此时芙宁娜已解锁，后缀无副作用。
-  - 解锁与奖励：`TraderHelper.ResetTrader` 以 `trader.Base.UnlockedByDefault` 初始化 `TraderInfo.Unlocked`（缺失条目时先创建），`SetTraderUnlockedState` 只改 `Unlocked`；`RewardHelper.ApplyRewards` 的 `TraderUnlock` 分支同样调用 `SetTraderUnlockedState(reward.Target, true, profileId)`，`Experience`/`TraderStanding` 走原生 `AddExperienceToPmc`、`AddStandingToTrader`。`UnlockedByDefault=false` 只影响新档或缺失条目，旧档已有的 `Unlocked=true` 不会被重置（因此需要新档）。**后续修订后，《初次联系》成功奖励中已不再包含 `TraderUnlock`；这里的原生分支仅用于说明 SPT 机制。**
-  - 任务结构：客户端 `ConditionCounterCreator` 从 `counter.conditions` 反序列化子条件；`ConditionKills : ConditionHit` 的 `target`、`savageRole`、`weapon` 等缺省字段在 `ConditionHitProgressChecker.Test` 中全部有空引用保护（空则跳过该项过滤），因此 Kills 条件省略空数组不会导致异常；`weapon` 语义是武器模板 ID 集合（与 `FirstContactService.CollectFirearms` 扫描 `_type=Item` 且 `WeapClass` 非空的模板一致），`savageRole` 对应受害者 `Role`。
-  - Boss 角色：客户端 `VictimStats.Role` 为 `WildSpawnType` 枚举，成员名与规则里的 12 个角色一致（`bossGluhar` 等，另可见 `bossTagillaAgro`/`bossKillaAgro` 活动变体不在已批准名单内）；SPT 的 `Victims` 仅用于原生 `SendVictimResponse`，服务端随后以 `request.Results.Profile.Stats.Eft` 整体覆盖 `pmcData.Stats.Eft`。
-  - 审查中提出的边界：`FirstContactRules.IsGlukhar` 初版按 `Role` 或 `Name`（`Glukhar`/`格鲁哈尔`）兜底匹配，理论上同名非 Boss 受害者可能在成功撤离时误解锁；已由队长改为只认 `Role=bossGluhar` 并补了同名非 Boss 用例，本记录基于修改后的最新字节复跑。
-- 未复制游戏 DLL；默认 `bin\Release\` 仅包含自建产物与 `Data\`。
-- **陈千语显示资料迁移（本轮新增）**：核对 `Server/TraderDefinitions.cs` 的中英文显示名与 `Server/Data/traders/kei.json` 的 `name`/`surname`/`nickname` 均为 `陈千语 (Chen Qianyu)`；`Server/LocalizationTexts.cs` 为 `ch`/`zh` 提供中文叙事简介、其余语言提供英文简介，芙宁娜与陈千语使用叙事简介，洛茜与刻俄柏保留类别占位文本。头像由用户提供的 622×822 RGBA PNG 裁剪为上方 622×622 方形并缩放为 512×512 RGB JPEG（71,074 字节，SHA-256 `896181d9b8d6e170f14cadeda55f5750a9cfbbb9c0eb9bdb6fa185aa9340ed30`），覆盖 `Server/Data/avatars/kei.jpg`，来源与授权记录在 `THIRD_PARTY_NOTICES.md`。商人 ID `60cbe772fe891e0c2ad159c7`、内部枚举 `TraderKind.Kei`、数据键与文件名 `kei`、展示名格式、配置字段、目录/定价/库存/回购规则均未改动；该迁移本身不改变任务奖励目标，随后按用户新要求取消《初次联系》完成时的新商人解锁，成功奖励中的 `TraderUnlock` 已移除。
-- **本地部署记录（2026-12-21 上轮）**：取得用户明确授权后，先为 `E:\Escape From Takov\SPT_Runtime\user\mods\Furina-Trader` 与 `E:\Escape From Takov\BepInEx\plugins\Furina-Trader` 的 13 个文件逐一计算 SHA-256 并备份到 `E:\Escape From Takov\work\backup\Furina-Trader-first-contact-chen-20261221-122901`（附 `backup-manifest.sha256`）。仅复制 Release 的 `FurinaTrader.Server.dll`、`Data/avatars/kei.jpg`、`Data/traders/kei.json` 与 `FurinaTrader.Client.dll` 四个文件；复制后源/目标哈希一致，其余已安装文件未变，安装目录 `Data/config.jsonc` 的哈希保持不变，仍为 `enabled=true`、`enable_mode_items=true`（没有用仓库默认配置覆盖用户运行配置）。部署后开发者没有启动游戏或服务端；实际结果仍由用户按下方清单反馈。**该记录对应移除完成解锁之前的旧构建；后续修订已由下方 23:15 的部署记录替换安装。**
-- **主线 01 取消完成解锁（2026-12-21 修订）**：按用户要求，`Server/FirstContactService.cs` 已从成功奖励中移除 `TraderUnlock`（原奖励 ID 230）以及不再使用的陈千语商人 ID 字段，并同步成功注册日志（明确写出 `success rewards include no TraderUnlock; completing it unlocks no other trader`）与 README/规格/验收文档。成功奖励仍为 150,000 卢布、2500 EXP、芙宁娜声望 +0.02、AFAK ×3、Propital ×3；芙宁娜的触发解锁不变。复核结果：`git diff --check` 通过；`dotnet build .\FurinaTrader.Server.csproj -c Release` 为 0 warning / 0 error，`dotnet build .\FurinaTrader.Client.csproj -c Release` 为 0 warning / 0 error；`dotnet run --project .\tests\FurinaTrader.Tests\FurinaTrader.Tests.csproj -c Release` 为 8 passed / 0 failed；`python .\tools\check_catalog.py` 通过；源码检索确认 `Server/FirstContactService.cs` 中已无 `TraderUnlock` 奖励构造或 `ChenId` 引用。该修订随后与任务 02、展示修复一起通过 23:15 的部署装入新 DLL；尚未实机验证。
-- **主线 02《信任是需要时间的-01》离线实现与独立复核（`feat/trust-takes-time` 分支，2026-12-21）**：实现 `Server/TrustTakesTimeRules.cs`、`TrustTakesTimeTexts.cs`、`TrustTakesTimeStore.cs`、`TrustTakesTimeService.cs`、`TrustTakesTimePatches.cs`，并扩展启动/补丁加载。离线测试 12 passed / 0 failed，服务端与客户端 Release 构建均 0 warning / 0 error，`python .\tools\check_catalog.py` 通过。独立离线复核确认：任务与条件/计数器/奖励 ID 是确定性 24 位 hex，重启后稳定；前置为《初次联系》原生 `Success`；任务 02 仅由可见性补丁在主线 01 完成后返回；来源侧车位于 `SPT_Runtime\user\profileData\<profileId>\furina-trader-trust-takes-time.json`，批量写入使用临时文件与移动且只在该次结算的异常保护内写入；手交前校验模板、库存、堆叠、FiR、累计来源与已交上限，只允许原生 `HandoverQuest` 在 `cumulativeQualified - alreadyHanded >= requested` 时继续；成功撤离/跑离/转场后的海关 FiR 净增量才累加；三个 Harmony 目标签名与本机 SPT 4.1.6 一致，每个钩子单独 try/catch，补丁失败则跳过任务 02 注册且不影响既有功能。审查曾指出拒绝响应仅含 `Warnings`、可能缺少原生 `profileChanges`；已改为通过 `EventOutputHolder.GetOutput` 与 `HttpResponseUtil.AppendErrorToOutput` 构造错误响应并复跑服务端验证。该分支已随 23:15 的部署装入，尚未实机验证。
-- **任务面板展示缺陷诊断、修复与重新部署（2026-12-21 23:15）**：用户发来旧构建运行截图（原图 1920×1080），显示芙宁娜已解锁且《初次联系》处于“进行中”，但配图一直加载、三个目标显示为原始条件 ID（`f1c057a1c7e14b679b000110` 等），奖励仍出现陈千语 (Chen Qianyu) 解锁。只读核对确认当时实际运行的是 12:28:22 的旧安装 `FurinaTrader.Server.dll`（101,888 字节，SHA-256 `22E2970F99899C0A36BB611F777265B15B60623146F6C4DBD17C8010B8BFF57A`），早于 18:27 取消完成解锁的提交；仓库与安装目录 `Data` 除 `config.jsonc` 外文件哈希一致，运行配置仍为 `enabled=true`、`enable_mode_items=true`（SHA-256 `B069310ABC501FFFB5AFD1FCC297D6E631CDF18436E562659891607BBBF9DF53`），没有覆盖用户运行配置。修复：`Server/FirstContactRules.cs` 增加 `QuestImage = "/files/quest/icon/default.jpg"` 和独立 `LocalIdPrefix = "f1c057a1c7e14b679b00"`（0..9999 范围校验），`FirstContactService` 与 `TrustTakesTimeRules`/`TrustTakesTimeService` 使用该默认任务图，`FirstContactTexts` 补齐 Level 门槛与 10 Scav/10 PMC/1 Boss 的中英文条件文案，`TrustTakesTimeTexts` 补齐 Level、前置/击杀/手交条件中英文文案，`TraderRegistrar` 调用两套条件文案注册。AFAK/Propital（各 3 个）与 Grizzly/eTG（各 2 个）不可堆叠，仍各自作为独立物品奖励条目，截图中的多个同类图标不是重复发放，奖励数量未改。验证：Server 与 Client Release 均 0 warning / 0 error，规则测试 12 passed / 0 failed，`python .\tools\check_catalog.py` 通过，`git diff --check` 仅换行符提示；临时校验工具经反射调用两套 `Apply` 后确认 `ch`/`en` 所有 11 条条件键非空。重新部署：确认没有 SPT/EFT/Launcher 进程并告知用户后，将两安装目录整体备份到 `E:\Escape From Takov\work\backup\first-contact-ui-fix-20261221-231733`（`server`/`client` 副本），仅覆盖安装 `FurinaTrader.Server.dll`（148,480 字节，SHA-256 `5779C2AE80685A79545608B82B5E453F2E14B496CC4DE8E5558D0AB685ADD833`，源/目标哈希一致）；未覆盖 Data、配置或客户端，未碰玩家存档，未启动游戏或服务端。**该 23:15 部署构建当时尚无游戏内验证结果；需由用户重启游戏/服务端加载新 DLL 后确认。**
+## 2. 离线验证（2026-12-24 复跑）
 
-- **《初次联系》自动进入“进行中”的根因、修复与重新部署（2026-12-22）**：用户在新档触发芙宁娜解锁后发现，《初次联系》无需点击接取便显示“进行中”。只读核对确认：任务模板的两个空条件桶（`QuestConditionTypes.Started` / `Success`）会被客户端当作已满足并用于本地任务状态推进，而用户档案中并无该任务的 `QuestStatus`，存档也没有未完成的接取记录；这是首版任务模板的问题，不是正常的自动接取功能。修复：`Server/FirstContactService.cs` 与 `Server/TrustTakesTimeService.cs` 不再初始化这两个空列表，仅保留原生的 `AvailableForStart`、`AvailableForFinish`、`Fail` 条件桶；奖励、目标、解锁与文案规则未改。回归测试新增 `quest templates omit empty Started/Success condition buckets`（扫描两处任务构建源码）；`dotnet build .\FurinaTrader.Server.csproj -c Release` 与 `Client` 均为 0 warning / 0 error，`dotnet run --project .\tests\FurinaTrader.Tests\FurinaTrader.Tests.csproj -c Release` 为 13 passed / 0 failed，`git diff --check` 通过（仅 LF/CRLF 提示）。已告知用户并在确认无 SPT/EFT/BepInEx 进程后备份两安装目录到 `E:\Escape From Takov\work\backup\first-contact-manual-accept-fix-20261222-143031`（13 个文件，附清单校验）；仅覆盖安装 `E:\Escape From Takov\SPT_Runtime\user\mods\Furina-Trader\FurinaTrader.Server.dll`（148,480 字节，SHA-256 `52432EEA202CDD82176A8AE29FBDCC60352D25AA83AABD028C8BF59B0CE2BB12`），安装后源/目标哈希一致；未覆盖 `Data`、`config.jsonc`（哈希仍为 `B069310ABC501FFFB5AFD1FCC297D6E631CDF18436E562659891607BBBF9DF53`）或客户端。另单独启动了 SPT 服务端做只读接口核对（没有启动游戏/启动器，没有改动存档）：`/client/quest/list` 响应中《初次联系》的 conditions 只有 `AvailableForFinish`（3 条）、`AvailableForStart`（1 条）与 `Fail`（0 条），不再有空的 `Started`/`Success`；任务 02 因当前档案尚未完成前置而未返回。该检查只验证了服务端响应结构；**手动接取、存档进度及任务 02 的实机表现仍需用户重启并基于备份恢复新档后确认**。
-- **《初次联系》首次解锁私信（2026-12-22 晚间实现；后随 22:43 的 `d9fbafe` 构建部署）**：按用户确认，在储备站击杀格鲁哈尔并成功撤离、首次解锁芙宁娜后，调用 SPT 原生 `MailSendService.SendLocalisedNpcMessageToPlayer` 发一条本地化的 NPC 私信；正文以 `FirstContactRules.MessageLocaleKey` 在 `FirstContactTexts` 注册中英两套，不带附件和奖励，不自动接取。发送仅在本次从锁定变为已解锁时尝试一次，独立 try/catch 失败只记 warning，不影响结算与解锁。离线验证：`dotnet build .\FurinaTrader.Server.csproj -c Release` 为 0 warning / 0 error；`dotnet run --project .\tests\FurinaTrader.Tests\FurinaTrader.Tests.csproj -c Release` 为 14 passed / 0 failed（新增 `First Contact contact message localization`，覆盖中英文正文精确匹配、`ch` 选中文、其他语言选英文、`Apply` 同时写入消息键且不覆盖任务名键）。**后于 22:43 随 `d9fbafe` 构建部署到本机；完整实机验证仍未完成。**
-- **PR #5 独立审查跟进（2026-12-22 晚间；第一次审查跟进后于 22:43 随 `d9fbafe` 构建部署）**：① 修复 `README.en.md` 4 处指向 `../docs/design/` 的 Markdown 断链；② 统一中英文 README 与规格/验证文档的部署状态措辞；当时先写明本机部署的是 2026-12-22 14:30 的 13 项测试构建、私信与审查跟进尚未部署，22:43 部署 `d9fbafe` 后又同步更新为当前状态；③ 在 `docs/design/trust-takes-time.md` 的已知边界与 README 中说明合格额度是每模板累计的数量账本，不绑定具体物品实例，已计入物资被卖掉/丢弃/消耗后额度不回退，后续同模板 FiR 在库存和剩余额度足够时仍可通过，不是反作弊；④ `TrustTakesTimeStore` 默认根改为 `AppContext.BaseDirectory` 下的 `user/profileData`（不随调用方 CWD 漂移），删除未使用的公开 `AddQualifiedCount`；保留 `Save` 的临时文件后替换与 `ApplyAfterRaid` 外层异常保护；⑤ `ServerPatchManager` 安装战局来源补丁前，除签名外还按 SPT 4.1.6 的参数名校验 `HandlePostRaidPmc`（`sessionId, fullServerProfile, scavProfile, isDead, isSurvived, isTransfer, request, locationName`；索引 3 为 `isDead`），不符则仅跳过任务 02。只读核对依据：本机 SPT 4.1.6 元数据确认上述参数名；`Mono.Cecil` 反汇编确认 `EndLocalRaidAsync` 在调用 `HandlePostRaidPmc` 前加载 `GetFullProfile(sessionId)`，`HandlePostRaidPmc` 内 `InRaidHelper.SetInventory` 原地合并战后物品到 `fullServerProfile.CharacterData.PmcData.Inventory.Items`（`List.RemoveAt`/`List.Add`，未替换该列表引用），因此 `Prefix` 读到战前库存、`Postfix` 时该引用已更新，未发现“净增量恒为 0”的代码迹象；仍需实机确认。离线验证：服务端/客户端 Release 均 0 warning / 0 error，规则测试 15 passed / 0 failed，`python .\tools\check_catalog.py` 通过，`git diff --check` 通过（仅换行符提示）；第一次审查跟进后于 22:43 随 `d9fbafe` 构建部署；开发者未启动游戏，完整实机验收未完成。
-- **本地部署记录（2026-12-22 22:43，`d9fbafe` 构建）**：取得用户明确授权并确认 SPT/EFT/BepInEx 进程已停止后，从 HEAD `d9fbafe55643603c25f494a76b0a817d74abb450` 重新构建服务端与客户端 Release（均 0 warning / 0 error），15 项规则测试通过、`python .\tools\check_catalog.py` 通过。整体备份两安装目录到 `E:\Escape From Takov\work\backup\trust-takes-time-review-d9fbafe-20261222-224330`（13 个文件与 `manifest.json`）；仅覆盖服务端 `FurinaTrader.Server.dll`（154,624 字节，SHA-256 `2FC664CE7C400055DAD2DE1C0212333F2F89FCDD8B124A61CC215605D582E572`）与客户端 `FurinaTrader.Client.dll`（18,944 字节，SHA-256 `79740AF03984E81E423417C58170DAAD630597C0A28F8FB0F2ECB76316043943`），未覆盖 `Data` 或 `config.jsonc`（哈希仍为 `B069310ABC501FFFB5AFD1FCC297D6E631CDF18436E562659891607BBBF9DF53`）。随后按用户明确授权，用测试新档模板 `I:\SPT-Otherworld-Homecoming-测试新档模板-21亿.json`（SHA-256 `FFCCB5792EEDDA4D6480EAAB11BA08EA6C380E968FBAF5CCCFD3BEE230C40FBB`）覆盖 `E:\Escape From Takov\SPT_Runtime\user\profiles\6b1cd959654049193c911945.json`；用户明确要求不保留旧档，原 level 5 存档未单独备份（回滚备份仅覆盖安装目录）。覆盖后确认新档 level 1、0 个任务、四位模组商人全部 `Unlocked=false`、无 `furina-trader-trust-takes-time.json` 侧车。此次部署不包含随后 Request Changes 的 `bigmap` 修复。
-- **PR #5 Request Changes 修复：海关实际地点 ID `bigmap`（2026-12-22 深夜，已提交并推送，尚未部署）**：Rossi-Lover 的正式 review 指出 `Server/TrustTakesTimeRules.cs` 的 `CustomsLocation` 写成显示名 `Customs`，而 SPT 4.1.6 `EndLocalRaidAsync` 从 `ServerId` 截取并转小写后传给 `HandlePostRaidPmc` 的是实际地点 ID；本地 `bigmap/base.json` 为 `Id="bigmap"`、`Name="Customs"`，所以真实海关 FiR 净增量不会进入来源累计，任务 02 的真实手交会被 `InsufficientQualifiedProvenance` 拒绝。修复：常量改为 `bigmap`（`IsCustoms` 保留大小写不敏感匹配，不依赖显示名别名）；`TestTrustTakesTimeQualification` 改用 `bigmap` / `BigMap` / `BIGMAP`，新增显示名 `Customs` 不匹配的负向断言，并保留 `RezervBase` / `rezervbase` 与 `bigmap` 的隔离断言；同步规格中的地图 ID 与部署状态措辞。复跑结果：服务端与客户端 Release 构建均 0 warning / 0 error；`dotnet run --project .\tests\FurinaTrader.Tests\FurinaTrader.Tests.csproj -c Release` 为 15 passed / 0 failed（没有新增 Run 测试条数，增强了既有规则测试）；`python .\tools\check_catalog.py` 通过；`git diff --check` 通过（仅换行符提示）。该修复尚未部署、未在游戏内验证。
+- `dotnet build .\FurinaTrader.Server.csproj -c Release`：通过，0 warning / 0 error。
+- `dotnet build .\FurinaTrader.Client.csproj -c Release`：通过，0 warning / 0 error。
+- `dotnet run --project .\tests\FurinaTrader.Tests\FurinaTrader.Tests.csproj -c Release`：**15 passed / 0 failed**。覆盖任务模板、空条件桶回归、奖励与解锁边界、Boss/枪械判定、`bigmap`/大小写/储备站隔离、手交来源校验、侧车默认根目录等。
+- `python .\tools\check_catalog.py`：通过。
+- `git diff --check`：通过（仅有 LF/CRLF 换行提示，没有空白错误）。
+- 早前的只读 SPT 元数据核对确认 `HandlePostRaidPmc` 第 4 个参数（索引 3）名称是 `isDead`，第 5、6 个是 `isSurvived`、`isTransfer`；来源补丁安装前会按名称校验这 8 个参数，失败时只禁用任务 02，不阻断其他功能。
 
-## 尚未验证（必须由你本人在游戏内确认）
+## 3. 用户实机验收结果（2026-12-23，`18a5953` 构建）
 
-- 开发者没有启动游戏或启动器，也没有做过游戏内购买、拆开、仓库检查；2026-12-22 曾单独启动 SPT 服务端做只读 HTTP 接口核对（没有登录游戏，没有修改存档）。
-- 用户侧运行记录（2026-12-19 本地时间）：修复 `QuestAssort` 键大小写后，单商人版本服务端启动成功；日志显示客户端已请求该商人的头像与报价 `getTraderAssort/50a657066b26143f24f86f09`。购买、拆开、仓库检查仍未验证。
-- 用户侧运行记录（2026-12-20 凌晨，四商人构建 `51ba686`）：用户已确认四位商人出现、可正常打开，且全钥匙 SICC 位于洛茜默认报价列表首位。
-- 用户侧运行记录（2026-12-20 下午，跳蚤卖家构建 `b325054`）：用户确认跳蚤市场已出现此前找不到的 BlackDivison 夜视仪等模组物品。开发者只读核对了本地 15:52 的服务端启动日志：`Catalogue mode: runtime`、四位商人注册、`Flea market: registered 4 traders as sellers via RagfairConfig.Traders`，且没有 `ragfair`/`flea` 相关 warning 或 error。**尚未逐项确认每位商人、跳蚤禁售品与全钥匙 SICC 的跳蚤报价，也未验证跳蚤购买后的发货。**
-- 用户侧运行记录（2026-12-21 晚，旧 first-contact 构建）：用户发来任务面板截图，画面显示四位商人中芙宁娜已解锁、任务面板能显示《初次联系》，但“进行中”来自空条件桶缺陷而非正确接取（详见上方根因条目）。截图同时确认了当时实际存在的展示问题（任务配图空、目标原始 ID、旧奖励含陈千语解锁）；随后已修复、部署并再次用只读接口确认，**该截图不代表后续任何部署构建或分支改动的验证结果**。
-- 38 类回购覆盖、供给价回退补丁、`enable_mode_items` 的基准/实时切换、`enabled` 总开关、`fallbackPrice` 与各类 overrides 仍需要按下方清单在游戏内逐项验证；开发者只做了离线/日志/代码路径核对。
-- `config.jsonc` 的注释/尾随逗号容错已在离线反序列化中验证；游戏运行时是否使用同一解析器仍可由实机日志确认（新日志应出现 `enable_mode_items=true` 且 `Catalogue mode: runtime`）。
-- 客户端 Harmony 补丁的其它交互（确认窗口、取消、错误后回退的提示、SICC 被消耗后的 UI 更新）尚未收到实机确认；`TradingGridView.ApplyFilter` 的首位排序已由用户在四商人构建上确认。
-- 与服务端、客户端和 `BlueheadsAIOTrader` 的完整运行时共存未验证；用户侧旧版日志显示两者在同一次启动中均加载成功，但四商人版本与购买/拆开等交互未专门测试。
-- 高负载下 4470 个根商品的商人界面加载/滚动性能未测试。
-- `RagfairConfig.Traders` 已有相同 ID 时只写 warning 并保留原值、成功日志列出四个 ID，以及跳蚤前提说明，属于 2026-12-20 的收尾改动；这些日志与文档调整尚未在游戏内重测，注册逻辑本身未改。
-- **First Contact 仍有多项运行时行为未获完整实机确认**：旧构建截图确实显示过芙宁娜解锁与任务面板可见，当时的“进行中”由空条件桶缺陷导致，并不代表任务已被正确接取；当前已部署的 `d9fbafe` 构建仍要确认新档四位商人是否初始全部锁定、`QuestHelper.GetClientQuests` 过滤后客户端是否报错、跳蚤市场/直接交易对锁定商人的表现、储备站击杀格鲁哈尔后 `SURVIVED`/`RUNNER`/`TRANSIT` 是否解锁而阵亡/MIA/`LEFT` 不解锁、`Victims` 是否为当次战局列表（审查未从客户端反编译确认跨战局累积）、12 个 Boss 角色与 164 个枪械模板是否与客户端实际命中/击杀统计口径一致、10 Scav/10 PMC/1 Boss 三段进度是否正常累加并在完成时发奖、**已部署的 `d9fbafe` 构建完成《初次联系》后只发奖且不解锁任何新商人**、任务可手动接取且接取前不推进进度、补齐的中英文条件文案与默认配图是否正常显示、完成/重载后的持久化，以及陈千语新显示名、叙事简介和裁剪头像的完整加载，仍需用户本人实机确认。**已随 `d9fbafe` 构建部署的私信改动仍待实机确认**：到达/未读角标时机、打开消息面板后的语言与正文、是否只在首次解锁发送一次、旧档/再次结算不补发，以及发送异常不影响解锁，均需用户本人实机确认。
-- **当前已部署的 `d9fbafe` 构建（15 项规则测试）以及随后尚未部署的 `bigmap` 修复中的《信任是需要时间的-01》运行时行为仍需实机验证**：新 DLL 是否随重启加载并注册任务 02；三个 Trust Takes Time 补丁是否实际安装并生效；《初次联系》完成前任务 02 是否隐藏、完成后是否出现且不自动接取；海关 FiR 净增量是否在 `SURVIVED`/`RUNNER`/`TRANSIT` 后写入侧车并在重登、重启后保留；带入已有 FiR 物资未带回、或堆叠/拆分是否导致少计；原生任务面板是否接受该嵌套击杀条件并正确累计 Scav 20、PMC 15、Glukhar 2（仅储备站、仅枪械、接取后）；分批手交与拒绝（数量不足、非 FiR、模板不符、来源不足）时客户端提示与物品保留（尤其原生错误响应形状）；首次奖励仅发一次、陈千语解锁生效、主线 01 仍不解锁任何新商人；服务端程序目录（`AppContext.BaseDirectory`）下侧车路径、写权限及 I/O 异常保护。
+### 3.1 主线 01《初次联系》
 
-## 游戏内验收清单（由你本人操作）
+- 新档四位商人初始锁定，旧档不重新锁定、不迁移。
+- 在储备站击杀常规格鲁哈尔（用户报告的实际目标为 `bossGluhar`）并成功撤离后，首次解锁芙宁娜；首次解锁的 NPC 私信正常出现，**没有第二次发送**。更早的负面边界（死亡、MIA、LEFT 不合格等）测试通过。
+- 解锁后任务正常出现，**手动接取**，不会自动接取或错误显示“进行中”；任务面板默认配图和简体中文/英文条件文案正确。
+- 在工厂、储备站、实验室等 5 张地图用枪械实测不同 Boss、Scav 与玩家 Scav 的击杀计数正确，任务可正常完成；完成弹窗信息与时机正确。
+- 首次奖励正确：150,000 卢布、2,500 EXP、芙宁娜声望 +0.02、AFAK ×3、Propital ×3。完成主线 01 不会解锁任何新商人。
+- 负面边界、防重复发奖与重新登录后的持久化测试均通过。
 
-1. 启动前确认备份和安装路径正确。启动游戏后，在服务端日志里搜索 `[Furina-Trader]`：应看到 `Config loaded: enabled=true, enable_mode_items=true`（安装配置已启用实时模式）、`Catalogue mode: runtime`、`Assort summary (runtime)`、四条 `Registered trader <key>` 和 `Registered traders=4`，以及 `perTrader=[rossi=…, furina=…, kei=…, ceobo=…]`。不应出现 `Fatal error`。BepInEx 日志里应有插件加载信息。
-2. 打开商人列表，应看到四位新商人「洛茜 (Rossi)」「芙宁娜 (Furina)」「陈千语 (Chen Qianyu)」「刻俄柏 (Ceobo)」（显示名与头像各自独立，简介按语言显示；陈千语沿用 `kei` 记录但应显示新名称、新头像与叙事简介）。默认情况下基准四商人根报价约为 243 / 2169 / 413 / 1645（实时模式会随已加载模组变化）。
-3. 打开「洛茜 (Rossi)」：应看到钥匙、原版 SICC 和自定义「全钥匙 SICC」；默认列表首项应是全钥匙 SICC（若使用游戏内搜索/筛选，结果中包含它时仍应置顶）。检查原版 SICC 也在洛茜处，而刻俄柏处不出现它。
-4. 抽查「芙宁娜 (Furina)」：一把带配件的枪（应有配件与弹匣内弹药）。抽查「陈千语 (Chen Qianyu)」：弹药包（例如 `ammo_box_556x45_xx_m193ball` 应含整组弹药）与单种子弹，并核对头像与中英文简介。抽查「刻俄柏 (Ceobo)」：带插板的护甲或头盔（例如补全插板的 `item_equipment_helmet_6b47covered_winter`）以及以前缺价的 `endlessBackpack`（现在按 `fallbackPrice` 参与定价）。
-5. 验证实时扫描：确认日志显示 `Catalogue mode: runtime`，`Assort summary (runtime)` 的 `perTrader` 与根数已随已加载模组变化；检查其他模组在扫描前注册的物品是否出现在对应类别商人处（不能归类到特定父链的会归刻俄柏）。之前 `enable_mode_items=true` 没有生效的问题应由本条验证。
-6. **回购验证（本轮新增）**：打开任意一位商人，用原生出售流程把一个以前不能卖的 `CompoundItem` 或传单类物品（例如任意容器/箱子或 `Flyer` 后代）卖出；再试一个没有 handbook 正价的物品，如 `endlessBackpack`（`56e294cdd2720b603a8b4575`）或买来的全钥匙 SICC。应看到报价并按 `floor(fallbackPrice × 50%)` 成交（默认 15000 卢布；全钥匙 SICC 同）；有 handbook 正价的物品仍按 handbook × 50% 报价。改 `priceOverrides` / `priceMultiplier` 不应改变卖价；耐久耗尽或带散件的容器仍不能卖。服务端日志应出现 `Sell-price fallback patch installed: ...`。
-7. 用足够卢布购买洛茜的全钥匙 SICC（默认倍率 1.0 时为 1,759,720 卢布）；进入仓库后右键应出现「拆开」且没有「打开」。战局内不应出现拆开选项。点击「拆开」→ 应弹出二次确认；取消后 SICC 仍在、没有新增钥匙。
-8. 在仓库有足够空间时确认：应收到 241 把钥匙（包括 3 把任务钥匙与 14 张钥匙卡，以及 1×2 的 `item_key_labyrinth_torch`）；所有钥匙均非 FiR；重复已有的钥匙也会补发；SICC 消失。
-9. 占满仓库后再买一个 SICC 并尝试拆开：应提示空间不足，没有新增任何钥匙，SICC 仍在；腾出空间后可再次成功拆开。
-10. 修改 `Data\config.jsonc` 测试 `fallbackPrice`（例如改成 12345）、`priceOverrides`、`stockOverrides`、`excludedTemplates`；重启后确认生效、日志有统计。把 `enable_mode_items` 改为 `false` 确认日志显示 bundled 模式；把 `enabled` 改为 `false` 后确认四位商人与 SICC 都不再出现。最后恢复期望配置。
-11. 卸载测试：移走两个安装目录后重启，确认临时模板与四位商人不再存在（不会改玩家存档或基准数据）。
-12. **跳蚤市场验证（本轮新增）**：先确认 SPT 的 `ragfair.json` 中 `dynamic.blacklist.traderItems` 为 `false`（本模组依赖此值；若为 `true`，SPT 会按 `CanSellOnRagfair` 暂不生成部分交易商报价）。进入藏身处后按物品搜索此前找不到的 BlackDivison 夜视仪或其他模组 / 原版物品，应看到对应卖家的交易商报价；可再抽查各商人的商品，以及在 `dynamic.blacklist.traderItems=false` 的前提下跳蚤禁售品与全钥匙 SICC 的报价。服务端日志应出现 `Flea market: seller IDs active in RagfairConfig.Traders:`，并在同一行列出 `rossi=…`、`furina=…`、`kei=…`、`ceobo=…`。试着购买一笔报价确认能正常发货；若某种商品未出现，先检查该开关以及日志里是否有 `ragfair-no_trader_assorts_cant_generate_flea_offers` 或含 `flea` 的 warning。
+### 3.2 主线 02《信任是需要时间的-01》
 
-### 主线任务 02《信任是需要时间的-01》实机验收（`feat/trust-takes-time`，当前已部署 2026-12-22 22:43 的 `d9fbafe` 服务端构建；最新 `bigmap` 修复尚未部署；由你本人操作）
+- 完成主线 01 后任务出现，可手动接取。
+- **真实海关 FiR 来源**：用户在成功撤离的真实海关战局带出指定 FiR 物资后，来源侧车 `SPT_Runtime\user\profileData\<profileId>\furina-trader-trust-takes-time.json` 的 `QualifiedCounts` 出现正增量。2026-12-24 凌晨只读核对本机测试档侧的侧车：`Version = 1`，`QualifiedCounts["5448fee04bdc2dbc018b4567"] = 3`（0.6 升瓶装水 ×3）。
+- 正常手动 `HandoverQuest` 通过来源校验；库存或合格数量不足时请求被拒绝，且不会吞掉物品。
+- 储备站限定、带 `WeapClass` 枪械的 Scav / PMC / Glukhar 击杀目标计数正常，任务可以完成。
+- 首次奖励正确：300,000 卢布、4,000 EXP、芙宁娜声望 +0.03、Grizzly ×2、eTG-change ×2；陈千语的**原生 `TraderUnlock`** 首次完成时正常触发且只触发一次。重复发奖与负面边界测试通过；重登后进度保留。
 
-1. 2026-12-22 22:43 的 `d9fbafe` 服务端与客户端 DLL 已由开发者在备份后部署到本机（见下方新增部署记录；客户端按未改源码重新构建）；**PR #5 Request Changes 的 `bigmap` 修复尚未部署**，在装入前真实海关来源计数不会增长。请先结束旧游戏/服务端进程，重新启动加载当前部署的 DLL（不要只切回藏身处）。启动后服务端日志应有任务 02 注册与三个 Trust Takes Time 补丁安装成功记录。若任一补丁降级，任务 02 应跳过，但既有商人、报价与 First Contact 仍可继续加载；请把日志交给开发者。开发者未启动游戏或启动器；仅单独启动过服务端做只读接口检查。
-2. 用**新档**（不要复用旧档；测试后可按你的测试模板重置）完成主线 01，确认只有芙宁娜解锁、陈千语仍锁定；此时芙宁娜应出现任务 02 可接取且不会自动接取。主线 01 未完成时任务 02 不应出现。
-3. 接取后，在**储备站**用任意 `WeapClass` 枪械击杀 Scav 20、PMC 15、Glukhar 2。检查跨多个战局、重登后进度保留；手雷/近战/拳头、其他地图、接取前及 Scav 阵营进入的击杀不应计入；Glukhar 仅限常规 `bossGluhar`。
-4. 在**海关**亲自找到并成功带出 FiR 的 0.6L 瓶装水 ×3、一包糖 ×3、炼乳罐头 ×2。购买的、非 FiR 的、接取前已有且带入未带回的，均不应凭空带来来源进度；来源按每次成功结算后的 FiR 净增量统计，可能因带入旧 FiR 未带回而少计，但不应多计。跨战局与重登后应保留已确认的合格数量。
-5. 尝试分批交付（例如先交 1 瓶水）并确认剩余数量、原生任务条件计数与重登后状态；再尝试少交/多交、非 FiR、错误模板或来源不足的交付，应收到可读的错误提示，物品不被消耗，条件进度不增加。之后交齐物资并完成击杀目标；若游戏内条件未走到可完成，请记录任务面板、`Furina-Trader` 日志和 `profileData\<profileId>\furina-trader-trust-takes-time.json` 内容（只读，不要公开或上传整个存档）。
-6. 首次交付/完成应一次性发放 **300,000 卢布、4,000 EXP、芙宁娜声望 +0.03、Grizzly 急救包 ×2、eTG-change 注射器 ×2**，并解锁陈千语记录（显示名、简介、头像沿用以迁移资料）；退出重进后确认奖励不重复且陈千语可正常打开。记录任何不符项。
+### 3.3 跳蚤市场锁定边界
 
-### First Contact 与陈千语显示迁移实机验收（当前已部署 2026-12-22 22:43 的 `d9fbafe` 构建；请用新档，由你本人操作）
+- **最终复测（新档，`18a5953` 构建）**：锁定商人的交易商报价在跳蚤市场搜索结果中不显示，也不可购买；未发现能绕过锁定的可见报价。
+- 证据边界：服务端没有按 `Trader.Unlocked` 过滤 `RagfairConfig.Traders` 的报价，已验证的是锁定商人不能通过跳蚤市场购买。**更早旧构建的截图中曾看到带「未解锁」标记的报价可见但不可购买**；该历史记录保留，不与最终复测的“不显示”混写。具体的搜索关键词、逐项目标商人和原始截图未随最终测试汇总提供，此处不编造。
 
-1. 当前已部署的 2026-12-22 22:43 `d9fbafe` 服务端与客户端 DLL 已备份后替换安装（客户端源码未改，按源码重新构建）；随后按用户授权把测试新档存档替换为模板 `I:\SPT-Otherworld-Homecoming-测试新档模板-21亿.json`，未覆盖运行配置。请先结束旧游戏/服务端进程并重新启动加载当前 DLL，再用这份新档进入藏身处。服务端日志应出现 First Contact 模板注册成功以及两条补丁安装成功（相关日志名含 `first-contact raid trigger patch` 与 `first-contact visibility patch`）的记录，不应出现 `Fatal error`。若看到补丁降级 warning 或未注册 warning，则对应部分的 First Contact 不会生效，需把日志交给开发者。
-2. 新档打开商人列表：四位商人（洛茜、芙宁娜、陈千语、刻俄柏）应处于锁定/不可交易状态，不显示可接任务；用旧档测试时应记录旧档四位商人仍解锁这一预期行为（旧档可直接查看陈千语的新显示名、简介与头像，因为显示资料迁移不按存档区分），不要据此判断新档逻辑。
-3. 在储备站击杀格鲁哈尔（`bossGluhar`）后阵亡或 MIA：芙宁娜应保持锁定、`《初次联系》`不可见。再尝试在其它地图击杀格鲁哈尔并成功撤离：同样不解锁。
-4. 在储备站击杀格鲁哈尔并正常撤离（可再分别验证跑离与转场）：回到藏身处后芙宁娜应解锁并可打开，任务栏出现可接取的《初次联系》，不会自动接取。仅击杀格鲁哈尔的随从（`followerGluhar*`）不应解锁。
-5. 接取任务后核对目标：击杀 10 名 Scav、10 名 PMC、1 名常规 Boss（仅枪械类武器计数；手雷/近战击杀与 Boss 活动变体不计，随从/邪教徒不计入 Boss 目标）。确认三段进度随击杀增长，且未接取任务的击杀不计入。
-6. 查看《初次联系》和《信任是需要时间的-01》的任务面板：配图区域应显示原生默认城市图，不再一直转圈；目标栏应显示“达到 1 级”“使用任意枪械击杀 10 名 Scav / 10 名 PMC / 1 名 Boss”等中英文文案，不应再出现 `f1c057a1c7e14b679b...` 这样的原始 ID；任务 02 的前置、击杀与三个手交目标也应显示可读文案。奖励栏可能有多个同类医疗品图标（不可堆叠物分别发放），请以总数量为准。
-7. 完成并交付《初次联系》：应只发放一次奖励——150,000 卢布、2500 经验、芙宁娜声望 +0.02、3 个 AFAK、3 个 Propital，**且不解锁陈千语或任何其他新商人**（陈千语、刻俄柏、洛茜仍锁定）。核对陈千语显示新名称、叙事简介与 512×512 新头像，任务中英文文本显示正常；退出重进后任务完成状态与奖励仍保留。若某档曾在旧构建完成任务并解锁了陈千语，那是旧构建的历史状态，不用于判断最新修订。
-8. 若某一步与预期不符，请记录当时服务端日志相关行、受害者角色与武器，并保留存档副本；当前版本没有自建调试存档字段，排查以服务端日志和原生存档为准。
-9. **私信提醒（已包含在 2026-12-22 22:43 部署的 `d9fbafe` 构建中，重启加载后验证；完整实机确认未完成）**：在上述第 4 步首次在储备站击杀格鲁哈尔并成功撤离后，回到主菜单/消息面板应看到来自芙宁娜 (Furina) 的未读消息，带红色未读提示；打开后应看到 3.5 节所述的三段中文或英文正文，无附件、无任务奖励，任务仍保持可接取而不会自动接取。之后切回藏身处、重登、重启或再次成功撤离都不应重发；未触发或失败撤离不应发信。若消息未出现，记录服务端 `Furina-Trader` 日志中 `First Contact message queued in Furina's dialog` 或 `First Contact message could not be queued`，以及 `/client/messaging/` 相关响应；不要上传完整存档。
+## 4. 未单独复测 / 证据边界
+
+- 本轮最终验收的结论来自用户本人口头/PR 汇总；开发者没有参与游戏内操作，也没有读取完整游戏日志逐条比对。上面只记录用户明确报告的结果。
+- Skipper 仅在早期开发测试中用于跳步推进，不是原生流程验收依据；“原生流程通过”限定为最终验收的关键路径未使用 Skipper。
+- 来源计数是每模板累计的 **FiR 净增量账本**，不是逐件来源追踪或反作弊。带入旧 FiR 未带回可能少计、不会多计；额度与具体物品实例解绑等已知边界仍见 [主线任务 02 规格](design/trust-takes-time.md)。
+- 旧存档、非 `ch`/英文语言、其他地图/武器组合与极端并发/异常 I/O 没有在本轮逐项单独复测；代码保留 fail-soft 与异常告警路径。
+- 自动化测试验证规则与模板不变量，不能替代真实游戏客户端；本文件第 2 节的通过只代表离线检查。
+
+## 5. 历史修复摘要
+
+- 空 `Started` / `Success` 条件桶曾使客户端把未接取任务显示为“进行中”；已移除空桶并新增回归。
+- 旧构建曾在完成后错误解锁陈千语；当前主线 01 奖励不含 `TraderUnlock`，陈千语只由主线 02 首次完成解锁。
+- 任务面板默认图、中英文条件文案已补齐；AFAK/Propital/Grizzly/eTG-change 不可堆叠，因此各为多条独立奖励，不是重复发放。
+- 来源侧车默认根使用 `AppContext.BaseDirectory\user\profileData`，相对服务端程序目录而不依赖进程 CWD；安装来源补丁前按名称校验 `HandlePostRaidPmc` 的 8 个参数。
+- 海关地点条件使用真实 SPT 地点 ID `bigmap`（显示名 `Customs`），并覆盖大小写与 `RezervBase` 隔离回归。
+
+## 6. 回滚
+
+本次部署只覆盖服务端模组 DLL。回滚时停止进程，将 `E:\Escape From Takov\work\backup\trust-takes-time-bigmap-18a5953-20261223-215642` 中备份的旧服务端 `FurinaTrader.Server.dll` 复制回 `E:\Escape From Takov\SPT_Runtime\user\mods\Furina-Trader\`。玩家测试档是用户授权后用测试模板替换的，旧档未单独备份；安装目录备份不包含玩家 profile。

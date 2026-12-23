@@ -99,7 +99,7 @@ But... that audience hiding in the shadows finally seems willing to show themsel
     private const string EnGlukharObjective = "Eliminate Glukhar 2 times on Reserve using any firearm";
     private const string ZhWaterObjective = "在海关找到并上交 0.6升瓶装水 ×3（需为战局内找到）";
     private const string EnWaterObjective = "Find and hand over Bottle of water (0.6L) ×3 from Customs (Found in Raid)";
-    private const string ZhSugarObjective = "在海关找到并上交 一包糖 ×3（需为战局内找到）";
+    private const string ZhSugarObjective = "在海关找到并上交一包糖 ×3（需为战局内找到）";
     private const string EnSugarObjective = "Find and hand over Pack of sugar ×3 from Customs (Found in Raid)";
     private const string ZhMilkObjective = "在海关找到并上交 炼乳罐头 ×2（需为战局内找到）";
     private const string EnMilkObjective = "Find and hand over Can of condensed milk ×2 from Customs (Found in Raid)";
