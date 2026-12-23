@@ -36,6 +36,19 @@ internal static class PatchDiagnostics
 
         return method;
     }
+
+    public static void RequireParameterNames(MethodInfo method, params string[] expectedParameterNames)
+    {
+        var actual = method.GetParameters();
+        if (actual.Length != expectedParameterNames.Length ||
+            actual.Where((parameter, index) => parameter.Name != expectedParameterNames[index]).Any())
+        {
+            var actualSignature = string.Join(", ", actual.Select(p => $"{p.ParameterType.Name} {p.Name}"));
+            throw new MissingMethodException(
+                method.DeclaringType?.FullName,
+                $"{method.Name} parameter names changed (expected: {string.Join(", ", expectedParameterNames)}; actual: {actualSignature})");
+        }
+    }
 }
 
 internal sealed record PatchInstallResult(

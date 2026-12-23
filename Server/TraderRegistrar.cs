@@ -47,8 +47,6 @@ internal sealed class TraderRegistrar
     public void RegisterLocaleTexts()
     {
         var siccId = FurinaConstants.SiccTemplateId;
-        var firstContactId = FirstContactRules.QuestId;
-
         foreach (var pair in _localeTable.Global)
         {
             var language = pair.Key;
@@ -79,16 +77,8 @@ internal sealed class TraderRegistrar
                 data[$"{siccId} ShortName"] = LocalizationTexts.SiccShortName(language);
                 data[$"{siccId} Description"] = LocalizationTexts.SiccDescription(language);
 
-                data[$"{firstContactId} name"] = FirstContactTexts.QuestName(language);
-                data[$"{firstContactId} description"] = FirstContactTexts.Description(language);
-                data[$"{firstContactId} note"] = FirstContactTexts.Note(language);
-                data[$"{firstContactId} acceptPlayerMessage"] = FirstContactTexts.Accept(language);
-                data[$"{firstContactId} startedMessageText"] = FirstContactTexts.Accept(language);
-                data[$"{firstContactId} successMessageText"] = FirstContactTexts.Success(language);
-                data[$"{firstContactId} declinePlayerMessage"] = FirstContactTexts.Decline(language);
-                data[$"{firstContactId} completePlayerMessage"] = FirstContactTexts.Success(language);
-                data[$"{firstContactId} changeQuestMessageText"] = FirstContactTexts.Change(language);
-                data[$"{firstContactId} failMessageText"] = FirstContactTexts.Fail(language);
+                FirstContactTexts.Apply(data, language);
+                TrustTakesTimeTexts.Apply(data, language);
 
                 return data;
             });

@@ -13,6 +13,9 @@ public static class FirstContactRules
 {
     public const string QuestId = "f1c057a1c7e14b679a0b0001";
     public const string ReserveLocation = "RezervBase";
+    public const string QuestImage = "/files/quest/icon/default.jpg";
+    public const string LocalIdPrefix = "f1c057a1c7e14b679b00";
+    public const string MessageLocaleKey = "f1c057a1c7e14b679a0b0001 contactMessage";
 
     public const int ScavKills = 10;
     public const int PmcKills = 10;
@@ -80,4 +83,14 @@ public static class FirstContactRules
     public static bool IsFirearmTemplate(string? itemType, string? weaponClass) =>
         string.Equals(itemType, "Item", StringComparison.Ordinal) &&
         !string.IsNullOrWhiteSpace(weaponClass);
+
+    public static string LocalId(int suffix)
+    {
+        if (suffix < 0 || suffix > 9999)
+        {
+            throw new ArgumentOutOfRangeException(nameof(suffix), "Local id suffix must fit four decimal digits.");
+        }
+
+        return $"{LocalIdPrefix}{suffix:D4}";
+    }
 }

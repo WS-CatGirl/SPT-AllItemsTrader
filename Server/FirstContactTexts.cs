@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace FurinaTrader.Server;
 
 /// <summary>
@@ -6,7 +8,7 @@ namespace FurinaTrader.Server;
 /// quest builder. The completion text intentionally does not name the trader
 /// unlocked by the quest.
 /// </summary>
-internal static class FirstContactTexts
+public static class FirstContactTexts
 {
     private const string ZhQuestName = "初次联系";
     private const string EnQuestName = "First Contact";
@@ -64,6 +66,31 @@ But she is Furina. Even when she needs help, she must keep her dignity intact; e
     private const string ZhFail = "这可不是我想看到的结局。";
     private const string EnFail = "This is not the ending I had in mind.";
 
+    private const string ZhContactMessage = """
+哦？你居然真的从储备站活着走出来了。Glukhar 倒下的动静，我在这儿都听得一清二楚——别误会，这可不是在夸你。只是……这片陌生的土地不会为任何人鼓掌，我总得为自己找一位还靠得住的搭档。而你的表现，勉强值得我把下一句话说完。
+
+我替你留了一份试炼，叫《初次联系》。它可不会自己开场——我可没有替你点头。若你愿意赴约，就亲自来我面前，把这份约定亲口应下。
+
+在你开口之前，这场试炼不会揭幕，你之后的表现也一笔都不会算数。别让我等太久呀，我亲爱的候选人。至于报酬……只要你把这场戏演好，一枚卢布都不会少。
+""";
+
+    private const string EnContactMessage = """
+Oh? So you really did walk out of Reserve alive. I heard Glukhar fall from all the way over here—do not mistake that for praise. It is simply that this unfamiliar land will not applaud anyone, and I need a partner I can still count on. Your performance was... just barely enough to earn my next sentence.
+
+I have left a trial for you: First Contact. It will not begin on its own—and I certainly will not answer for you. If you intend to come, come to me in person and give me your word.
+
+Until I hear it from your own lips, the curtain stays down, and none of what you do afterward will count. Do not keep me waiting too long, my dear prospective partner. As for your reward... play your part well, and not a single rouble will be missing.
+""";
+
+    private const string ZhLevelObjective = "达到 1 级";
+    private const string EnLevelObjective = "Reach level 1";
+    private const string ZhScavObjective = "使用任意枪械在任意地图击杀 10 名 Scav";
+    private const string EnScavObjective = "Eliminate 10 Scavs on any location using any firearm";
+    private const string ZhPmcObjective = "使用任意枪械在任意地图击杀 10 名 PMC";
+    private const string EnPmcObjective = "Eliminate 10 PMCs on any location using any firearm";
+    private const string ZhBossObjective = "使用任意枪械在任意地图击杀 1 名 Boss";
+    private const string EnBossObjective = "Eliminate 1 boss on any location using any firearm";
+
     public static string QuestName(string? language) =>
         LocalizationTexts.IsChinese(language) ? ZhQuestName : EnQuestName;
 
@@ -87,4 +114,44 @@ But she is Furina. Even when she needs help, she must keep her dignity intact; e
 
     public static string Fail(string? language) =>
         LocalizationTexts.IsChinese(language) ? ZhFail : EnFail;
+
+    public static string ContactMessage(string? language) =>
+        LocalizationTexts.IsChinese(language) ? ZhContactMessage : EnContactMessage;
+
+    public static string LevelObjective(string? language) =>
+        LocalizationTexts.IsChinese(language) ? ZhLevelObjective : EnLevelObjective;
+
+    public static string ScavObjective(string? language) =>
+        LocalizationTexts.IsChinese(language) ? ZhScavObjective : EnScavObjective;
+
+    public static string PmcObjective(string? language) =>
+        LocalizationTexts.IsChinese(language) ? ZhPmcObjective : EnPmcObjective;
+
+    public static string BossObjective(string? language) =>
+        LocalizationTexts.IsChinese(language) ? ZhBossObjective : EnBossObjective;
+
+    /// <summary>
+    /// Adds all First Contact locale keys. The native quest UI looks up each
+    /// outer condition id directly, so those ids must have labels too.
+    /// </summary>
+    public static void Apply(IDictionary<string, string> data, string language)
+    {
+        var id = FirstContactRules.QuestId;
+        data[$"{id} name"] = QuestName(language);
+        data[$"{id} description"] = Description(language);
+        data[$"{id} note"] = Note(language);
+        data[$"{id} acceptPlayerMessage"] = Accept(language);
+        data[$"{id} startedMessageText"] = Accept(language);
+        data[$"{id} successMessageText"] = Success(language);
+        data[$"{id} declinePlayerMessage"] = Decline(language);
+        data[$"{id} completePlayerMessage"] = Success(language);
+        data[$"{id} changeQuestMessageText"] = Change(language);
+        data[$"{id} failMessageText"] = Fail(language);
+        data[FirstContactRules.MessageLocaleKey] = ContactMessage(language);
+
+        data[FirstContactRules.LocalId(100)] = LevelObjective(language);
+        data[FirstContactRules.LocalId(110)] = ScavObjective(language);
+        data[FirstContactRules.LocalId(120)] = PmcObjective(language);
+        data[FirstContactRules.LocalId(130)] = BossObjective(language);
+    }
 }
