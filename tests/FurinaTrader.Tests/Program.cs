@@ -31,6 +31,9 @@ internal static class Program
         Run("Trust Takes Time customs FiR qualification", TestTrustTakesTimeQualification);
         Run("Trust Takes Time quantity delta and accumulation", TestTrustTakesTimeDelta);
         Run("Trust Takes Time handover verdicts", TestTrustTakesTimeHandover);
+        Run("Trust Takes Time - 02 contract constants", TestTrustTakesTime02Contract);
+        Run("Trust Takes Time - 02 localization coverage", TestTrustTakesTime02Texts);
+        Run("Trust Takes Time - 02 template and fail-soft source contracts", TestTrustTakesTime02SourceContracts);
 
         Console.WriteLine($"Tests: {_passed} passed, {_failed} failed.");
         return _failed == 0 ? 0 : 1;
@@ -408,7 +411,8 @@ Until I hear it from your own lips, the curtain stays down, and none of what you
             TrustTakesTimeRules.PrerequisiteQuestId == FirstContactRules.QuestId,
             "quest 02 prerequisite must be First Contact");
         Check(TrustTakesTimeRules.FurinaTraderId == FurinaConstants.FurinaTraderId, "quest 02 issuer must be Furina");
-        Check(TrustTakesTimeRules.ChenTraderId == "60cbe772fe891e0c2ad159c7", "quest 02 unlock target must be Chen Qianyu");
+        Check(typeof(TrustTakesTimeRules).GetField("ChenTraderId") is null,
+            "quest 02 must not carry a Chen Qianyu trader-unlock constant");
 
         Check(TrustTakesTimeRules.ScavKills == 20, "Scav objective must be 20");
         Check(TrustTakesTimeRules.PmcKills == 15, "PMC objective must be 15");
@@ -479,6 +483,226 @@ Until I hear it from your own lips, the curtain stays down, and none of what you
         }
         Check(ThrowsArgumentOutOfRange(() => TrustTakesTimeRules.LocalId(-1)), "negative LocalId suffix must throw");
         Check(ThrowsArgumentOutOfRange(() => TrustTakesTimeRules.LocalId(10000)), "five-digit LocalId suffix must throw");
+    }
+
+    private static void TestTrustTakesTime02Contract()
+    {
+        Check(TrustTakesTime02Rules.QuestId.Length == 24 && TrustTakesTime02Rules.QuestId.All(Uri.IsHexDigit),
+            "quest 03 id must be a 24-hex MongoId");
+        Check(TrustTakesTime02Rules.QuestId == "f1c057a1c7e14b679a0b0003",
+            "quest 03 id must stay the approved stable id");
+        Check(TrustTakesTime02Rules.PrerequisiteQuestId == TrustTakesTimeRules.QuestId,
+            "quest 03 prerequisite must be Trust Takes Time - 01");
+        Check(TrustTakesTime02Rules.FurinaTraderId == FurinaConstants.FurinaTraderId,
+            "quest 03 issuer must be Furina");
+
+        Check(TrustTakesTime02Rules.ScavKills == 40, "quest 03 Scav objective must be 40");
+        Check(TrustTakesTime02Rules.PmcKills == 30, "quest 03 PMC objective must be 30");
+        Check(TrustTakesTime02Rules.KillaKills == 3, "quest 03 Killa objective must be 3");
+        Check(TrustTakesTime02Rules.TagillaKills == 3, "quest 03 Tagilla objective must be 3");
+        Check(TrustTakesTime02Rules.KillaRole == "bossKilla", "quest 03 Killa role must be exact bossKilla");
+        Check(TrustTakesTime02Rules.TagillaRole == "bossTagilla", "quest 03 Tagilla role must be exact bossTagilla");
+        Check(TrustTakesTime02Rules.KillaRole != TrustTakesTime02Rules.TagillaRole,
+            "Killa and Tagilla must use separate roles");
+        Check(FirstContactRules.BossRoles.Contains(TrustTakesTime02Rules.KillaRole),
+            "Killa must be in First Contact's conventional boss whitelist");
+        Check(FirstContactRules.BossRoles.Contains(TrustTakesTime02Rules.TagillaRole),
+            "Tagilla must be in First Contact's conventional boss whitelist");
+
+        Check(TrustTakesTime02Rules.RewardRoubles == 900000, "quest 03 rouble reward must be 900000");
+        Check(TrustTakesTime02Rules.RewardExperience == 12000, "quest 03 EXP reward must be 12000");
+        Check(TrustTakesTime02Rules.RewardStanding == 0.09d, "quest 03 Furina standing reward must be 0.09");
+        Check(TrustTakesTime02Rules.RewardPosterCount == 1, "quest 03 poster reward must be 1");
+        Check(TrustTakesTime02Rules.RewardKillaDollCount == 1, "quest 03 Killa doll reward must be 1");
+        Check(TrustTakesTime02Rules.RewardTagillaDollCount == 1, "quest 03 Tagilla doll reward must be 1");
+        Check(TrustTakesTime02Rules.RewardGrizzlyCount == 3, "quest 03 Grizzly reward must be 3 separate entries");
+        Check(TrustTakesTime02Rules.RewardEtgCount == 3, "quest 03 eTG-change reward must be 3 separate entries");
+
+        Check(TrustTakesTime02Rules.RoubleTemplateId == "5449016a4bdc2d6f028b456f", "quest 03 rouble template must stay rouble");
+        Check(TrustTakesTime02Rules.PosterTemplateId == "675a04fdb8913ff13e0496bb", "quest 03 poster template must stay the Killa/Tagilla poster");
+        Check(TrustTakesTime02Rules.KillaDollTemplateId == "66572c82ad599021091c6118", "quest 03 Killa doll template mismatch");
+        Check(TrustTakesTime02Rules.TagillaDollTemplateId == "66572cbdad599021091c611a", "quest 03 Tagilla doll template mismatch");
+        Check(TrustTakesTime02Rules.GrizzlyTemplateId == "590c657e86f77412b013051d", "quest 03 Grizzly template mismatch");
+        Check(TrustTakesTime02Rules.EtgChangeTemplateId == "5c0e534186f7747fa1419867", "quest 03 eTG-change template mismatch");
+        foreach (var templateId in new[]
+                 {
+                     TrustTakesTime02Rules.RoubleTemplateId, TrustTakesTime02Rules.PosterTemplateId,
+                     TrustTakesTime02Rules.KillaDollTemplateId, TrustTakesTime02Rules.TagillaDollTemplateId,
+                     TrustTakesTime02Rules.GrizzlyTemplateId, TrustTakesTime02Rules.EtgChangeTemplateId,
+                 })
+        {
+            Check(templateId.Length == 24 && templateId.All(Uri.IsHexDigit), $"template {templateId} must be a 24-hex MongoId");
+        }
+
+        Check(TrustTakesTime02Rules.IsPrerequisiteSatisfied(4), "QuestStatusEnum.Success (4) must unlock quest 03 visibility");
+        foreach (var status in new int?[] { null, 0, 1, 2, 3, 5 })
+        {
+            Check(!TrustTakesTime02Rules.IsPrerequisiteSatisfied(status),
+                $"status {status?.ToString() ?? "null"} must not satisfy the quest 03 prerequisite");
+        }
+
+        Check(TrustTakesTime02Rules.LocalId(3) == TrustTakesTime02Rules.QuestId,
+            "LocalId(3) must equal the quest 03 id");
+        Check(TrustTakesTime02Rules.LocalId(2500) == "f1c057a1c7e14b679a0b2500",
+            "quest 03 LocalId must be deterministic across restarts");
+        var usedLocalIds = new[]
+        {
+            3, 2500, 2510, 2511, 2512, 2520, 2521, 2522, 2530, 2531, 2532, 2540, 2541, 2542,
+            2700, 2701, 2702, 2710, 2711, 2712, 2713, 2714, 2715, 2716, 2717, 2718,
+            2800, 2810, 2811, 2812, 2813, 2814, 2815, 2816, 2817, 2818,
+        }.Select(TrustTakesTime02Rules.LocalId).ToList();
+        Check(usedLocalIds.Count == usedLocalIds.Distinct(StringComparer.OrdinalIgnoreCase).Count(),
+            "all quest 03 condition, counter and reward LocalIds must be unique");
+        Check(usedLocalIds.All(id => id.Length == 24 && id.All(Uri.IsHexDigit)),
+            "all quest 03 LocalIds must be 24-hex MongoIds");
+        Check(usedLocalIds.Contains(TrustTakesTime02Rules.QuestId), "quest 03 LocalId set must include its quest id");
+        Check(!usedLocalIds.Contains(TrustTakesTimeRules.QuestId), "quest 03 LocalIds must not collide with quest 02");
+        Check(!usedLocalIds.Contains(FirstContactRules.QuestId), "quest 03 LocalIds must not collide with First Contact");
+
+        var ttt01LocalIds = new[]
+        {
+            2, 100, 110, 111, 112, 113, 120, 121, 122, 123, 130, 131, 132, 133,
+            2010, 2020, 2030, 300, 301, 302, 310, 311, 320, 321, 330, 400, 410, 411, 420, 421,
+        }.Select(TrustTakesTimeRules.LocalId);
+        Check(!usedLocalIds.Intersect(ttt01LocalIds, StringComparer.OrdinalIgnoreCase).Any(),
+            "quest 03 LocalIds must be disjoint from every quest 02 condition and reward id");
+        Check(ThrowsArgumentOutOfRange(() => TrustTakesTime02Rules.LocalId(-1)), "negative LocalId suffix must throw for quest 03");
+        Check(ThrowsArgumentOutOfRange(() => TrustTakesTime02Rules.LocalId(10000)), "five-digit LocalId suffix must throw for quest 03");
+    }
+
+    private static void TestTrustTakesTime02Texts()
+    {
+        var id = TrustTakesTime02Rules.QuestId;
+        var fields = new[]
+        {
+            "name", "description", "note", "acceptPlayerMessage", "startedMessageText", "successMessageText",
+            "declinePlayerMessage", "completePlayerMessage", "changeQuestMessageText", "failMessageText",
+        };
+        var conditionKeys = new[]
+        {
+            TrustTakesTime02Rules.LocalId(2500), TrustTakesTime02Rules.LocalId(2510),
+            TrustTakesTime02Rules.LocalId(2520), TrustTakesTime02Rules.LocalId(2530),
+            TrustTakesTime02Rules.LocalId(2540),
+        };
+
+        var zh = new Dictionary<string, string>();
+        TrustTakesTime02Texts.Apply(zh, "ch");
+        var en = new Dictionary<string, string>();
+        TrustTakesTime02Texts.Apply(en, "en");
+
+        Check(zh.Count == fields.Length + conditionKeys.Length, "quest 03 Chinese Apply must publish exactly the quest and condition keys");
+        Check(en.Count == fields.Length + conditionKeys.Length, "quest 03 English Apply must publish exactly the quest and condition keys");
+        foreach (var field in fields)
+        {
+            var key = $"{id} {field}";
+            Check(zh.ContainsKey(key) && !string.IsNullOrWhiteSpace(zh[key]), $"quest 03 Chinese text missing: {field}");
+            Check(en.ContainsKey(key) && !string.IsNullOrWhiteSpace(en[key]), $"quest 03 English text missing: {field}");
+            Check(zh[key] != en[key], $"quest 03 text should actually be localized: {field}");
+        }
+
+        foreach (var key in conditionKeys)
+        {
+            Check(zh.ContainsKey(key) && !string.IsNullOrWhiteSpace(zh[key]), $"quest 03 Chinese condition text missing: {key}");
+            Check(en.ContainsKey(key) && !string.IsNullOrWhiteSpace(en[key]), $"quest 03 English condition text missing: {key}");
+            Check(zh[key] != en[key], $"quest 03 condition text should be localized: {key}");
+            Check(!zh[key].Contains("f1c057a1c7e14b679a0b", StringComparison.OrdinalIgnoreCase),
+                $"quest 03 Chinese condition text must not leak a raw id: {key}");
+        }
+
+        Check(TrustTakesTime02Texts.QuestName("ch") == "信任是需要时间的-02", "quest 03 Chinese title mismatch");
+        Check(TrustTakesTime02Texts.QuestName("en") == "Trust Takes Time - 02", "quest 03 English title mismatch");
+        Check(zh[$"{id} description"].Contains("Killa 三次，Tagilla 三次"), "quest 03 Chinese description must name both boss counts");
+        Check(en[$"{id} description"].Contains("Killa three times and Tagilla three times"),
+            "quest 03 English description must name both boss counts");
+        Check(zh[TrustTakesTime02Rules.LocalId(2510)].Contains("40") && zh[TrustTakesTime02Rules.LocalId(2520)].Contains("30"),
+            "quest 03 Chinese objectives must show 40 Scavs and 30 PMCs");
+        Check(en[TrustTakesTime02Rules.LocalId(2510)].Contains("40") && en[TrustTakesTime02Rules.LocalId(2520)].Contains("30"),
+            "quest 03 English objectives must show 40 Scavs and 30 PMCs");
+        Check(zh[TrustTakesTime02Rules.LocalId(2530)].Contains("Killa ×3") && zh[TrustTakesTime02Rules.LocalId(2540)].Contains("Tagilla ×3"),
+            "quest 03 Chinese boss objectives must show x3 for both bosses");
+        Check(en[TrustTakesTime02Rules.LocalId(2530)].Contains("Killa ×3") && en[TrustTakesTime02Rules.LocalId(2540)].Contains("Tagilla ×3"),
+            "quest 03 English boss objectives must show x3 for both bosses");
+        Check(zh[$"{id} note"].Contains("不限地图"), "quest 03 Chinese note must state there is no map restriction");
+        Check(en[$"{id} note"].Contains("no map", StringComparison.OrdinalIgnoreCase),
+            "quest 03 English note must state there is no map restriction");
+        Check(!zh[$"{id} note"].Contains("海关", StringComparison.Ordinal) && !en[$"{id} note"].Contains("Customs", StringComparison.OrdinalIgnoreCase),
+            "quest 03 must not mention the old Customs-only requirement");
+
+        var oldZhSuccess = TrustTakesTimeTexts.Success("ch");
+        var oldEnSuccess = TrustTakesTimeTexts.Success("en");
+        Check(oldZhSuccess.Contains("硬骨头") && oldZhSuccess.Contains("亲爱的搭档"),
+            "quest 02 Chinese success text must now point to the next hard fight and partner");
+        Check(oldEnSuccess.Contains("next act", StringComparison.OrdinalIgnoreCase) && oldEnSuccess.Contains("my dear partner"),
+            "quest 02 English success text must now point to the next act and partner");
+        Check(!oldZhSuccess.Contains("新的客人") && !oldZhSuccess.Contains("暗处的“观众”"),
+            "quest 02 Chinese success text must drop the removed new-guest hook");
+        Check(!oldEnSuccess.Contains("new guest", StringComparison.OrdinalIgnoreCase) && !oldEnSuccess.Contains("audience hiding in the shadows"),
+            "quest 02 English success text must drop the removed new-guest hook");
+    }
+
+    private static void TestTrustTakesTime02SourceContracts()
+    {
+        var service = File.ReadAllText(FindRepositoryFile(Path.Combine("Server", "TrustTakesTime02Service.cs")));
+        var ttt01Service = File.ReadAllText(FindRepositoryFile(Path.Combine("Server", "TrustTakesTimeService.cs")));
+        var modEntry = File.ReadAllText(FindRepositoryFile(Path.Combine("Server", "ModEntry.cs")));
+        var patchManager = File.ReadAllText(FindRepositoryFile(Path.Combine("Server", "ServerPatchManager.cs")));
+        var registrar = File.ReadAllText(FindRepositoryFile(Path.Combine("Server", "TraderRegistrar.cs")));
+
+        foreach (var reference in new[]
+                 {
+                     "TrustTakesTime02Rules.ScavKills", "TrustTakesTime02Rules.PmcKills",
+                     "TrustTakesTime02Rules.KillaKills", "TrustTakesTime02Rules.TagillaKills",
+                     "TrustTakesTime02Rules.KillaRole", "TrustTakesTime02Rules.TagillaRole",
+                     "TrustTakesTime02Rules.PosterTemplateId", "TrustTakesTime02Rules.KillaDollTemplateId",
+                     "TrustTakesTime02Rules.TagillaDollTemplateId", "TrustTakesTime02Rules.GrizzlyTemplateId",
+                     "TrustTakesTime02Rules.EtgChangeTemplateId",
+                     "TrustTakesTime02Rules.RewardGrizzlyCount", "TrustTakesTime02Rules.RewardEtgCount",
+                     "TrustTakesTime02Rules.RewardPosterCount", "TrustTakesTime02Rules.RewardKillaDollCount",
+                     "TrustTakesTime02Rules.RewardTagillaDollCount",
+                     "TrustTakesTime02Rules.PrerequisiteQuestId",
+                 })
+        {
+            Check(service.Contains(reference, StringComparison.Ordinal), $"quest 03 service must use the rules constant {reference}");
+        }
+
+        Check(Regex.IsMatch(service, @"Weapon\s*=\s*restrictToFirearms\s*\?\s*new\s+HashSet<string>\(firearms,\s*StringComparer\.OrdinalIgnoreCase\)\s*:\s*null"),
+            "quest 03 Kills condition must set the live firearm set only for Scav/PMC and leave bosses unrestricted");
+        Check(Regex.IsMatch(service, @"TrustTakesTime02Rules\.ScavKills,\s*restrictToFirearms:\s*true"),
+            "quest 03 Scav kills must be firearm-restricted");
+        Check(Regex.IsMatch(service, @"TrustTakesTime02Rules\.PmcKills,\s*restrictToFirearms:\s*true"),
+            "quest 03 PMC kills must be firearm-restricted");
+        Check(Regex.IsMatch(service, @"TrustTakesTime02Rules\.KillaKills,\s*restrictToFirearms:\s*false"),
+            "quest 03 Killa kills must not be firearm-restricted");
+        Check(Regex.IsMatch(service, @"TrustTakesTime02Rules\.TagillaKills,\s*restrictToFirearms:\s*false"),
+            "quest 03 Tagilla kills must not be firearm-restricted");
+        Check(!Regex.IsMatch(service, @"ConditionType\s*=\s*""Location"""),
+            "quest 03 must not add any Location counter condition; bosses count on every map");
+        Check(!service.Contains("HandoverItem", StringComparison.Ordinal) &&
+              !service.Contains("TrustTakesTimeStore", StringComparison.Ordinal),
+            "quest 03 must stay a pure combat quest with no handover or FiR sidecar");
+        Check(!service.Contains("TraderUnlock", StringComparison.Ordinal),
+            "quest 03 must not grant any trader unlock");
+        Check(Regex.IsMatch(service, @"BuildItemReward\(2700,\s*2800,\s*TrustTakesTime02Rules\.RoubleTemplateId,\s*TrustTakesTime02Rules\.RewardRoubles,\s*TrustTakesTime02Rules\.RewardRoubles\)"),
+            "quest 03 must build the 900000 rouble reward from the live rules constant");
+        Check(Regex.IsMatch(service, @"BuildItemReward\(2713\s*\+\s*i,\s*2813\s*\+\s*i,\s*TrustTakesTime02Rules\.GrizzlyTemplateId"),
+            "quest 03 must create one Grizzly entry per count with distinct ids");
+        Check(Regex.IsMatch(service, @"BuildItemReward\(2716\s*\+\s*i,\s*2816\s*\+\s*i,\s*TrustTakesTime02Rules\.EtgChangeTemplateId"),
+            "quest 03 must create one eTG-change entry per count with distinct ids");
+
+        Check(!ttt01Service.Contains("TraderUnlock", StringComparison.Ordinal) && !ttt01Service.Contains("ChenTraderId", StringComparison.Ordinal),
+            "quest 02 service must no longer carry the Chen Qianyu TraderUnlock reward or constant reference");
+        Check(!modEntry.Contains("TraderUnlock", StringComparison.Ordinal), "mod entry must not grant a trader unlock directly");
+        Check(modEntry.Contains("new TrustTakesTime02Service(", StringComparison.Ordinal),
+            "mod entry must construct the quest 03 service");
+        Check(modEntry.Contains("InstallTrustTakesTime02VisibilityPatch(_trustTakesTime02Service, _logger)", StringComparison.Ordinal),
+            "mod entry must install the quest 03 visibility patch fail-soft");
+        Check(modEntry.Contains("_trustTakesTime02Service.Register()", StringComparison.Ordinal),
+            "mod entry must register quest 03 after its visibility patch is installed");
+        Check(patchManager.Contains("InstallTrustTakesTime02VisibilityPatch(", StringComparison.Ordinal) &&
+              patchManager.Contains("QuestHelper.GetClientQuests", StringComparison.Ordinal),
+            "patch manager must validate and install the quest 03 QuestHelper.GetClientQuests postfix");
+        Check(registrar.Contains("TrustTakesTime02Texts.Apply(data, language)", StringComparison.Ordinal),
+            "trader registrar must register both quest 03 locales");
     }
 
     private static void TestTrustTakesTimeSidecarRoot()
@@ -676,7 +900,7 @@ Until I hear it from your own lips, the curtain stays down, and none of what you
 
     private static void TestQuestTemplateConditionBuckets()
     {
-        foreach (var file in new[] { "FirstContactService.cs", "TrustTakesTimeService.cs" })
+        foreach (var file in new[] { "FirstContactService.cs", "TrustTakesTimeService.cs", "TrustTakesTime02Service.cs" })
         {
             var source = File.ReadAllText(FindRepositoryFile(Path.Combine("Server", file)));
             Check(Regex.IsMatch(source, @"Conditions\s*=\s*new\s+QuestConditionTypes\s*\{"), $"{file} should build an explicit Conditions block");

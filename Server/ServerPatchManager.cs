@@ -239,4 +239,35 @@ internal static class ServerPatchManager
 
         return allInstalled;
     }
+
+    /// <summary>
+    /// Installs the visibility filter for quest "Trust Takes Time - 02" fail-soft.
+    /// A missing or incompatible target disables only quest 03 and leaves
+    /// quest 02, First Contact and the four traders untouched.
+    /// </summary>
+    public static bool InstallTrustTakesTime02VisibilityPatch(
+        TrustTakesTime02Service service,
+        ISptLogger<ModEntry> logger)
+    {
+        try
+        {
+            var target = PatchDiagnostics.RequireMethod(
+                typeof(QuestHelper),
+                nameof(QuestHelper.GetClientQuests),
+                new[] { typeof(MongoId) });
+            TrustTakesTime02VisibilityPatch.Install(service, target);
+            logger.Info(
+                $"[Furina-Trader] trust-takes-time-02 visibility patch installed: {PatchDiagnostics.Describe(target)}",
+                null);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            logger.Warning(
+                "[Furina-Trader] trust-takes-time-02 visibility patch unavailable; quest 03 will not be registered. "
+                + $"Target=QuestHelper.GetClientQuests. Reason={ex.Message}",
+                ex);
+            return false;
+        }
+    }
 }

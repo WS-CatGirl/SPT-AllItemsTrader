@@ -69,7 +69,7 @@ She keeps feeling someone watching the two of you from the shadows, but does not
 
 哈，这下我总算可以承认了：你比我预想的更值得依靠。收下吧，这是你应得的。卢布、药，还有一位大明星认真的谢意。别太得意——只是距离完全相信你，又近了一步而已。
 
-不过……那一直躲在暗处的“观众”，好像终于愿意露面了。下一幕会有新的客人登场，去和那位新客人见见面吧，亲爱的搭档。至于是谁——哼，我可没有义务替你揭晓。
+不过……先别急着放松。下一场可没有茶会这么轻松了。有两个连我都觉得扎手的硬骨头。别误会，我才不是非你不可——只是……这一次，我确实需要一个信得过的搭档。回来之后再来找我，我把委托亲口交给你。可别让我等太久，亲爱的搭档。
 """;
 
     private const string EnSuccess = """
@@ -77,7 +77,7 @@ Three bottles of water, three packs of sugar, two cans of condensed milk—not o
 
 Ha, now at last I can admit it: you are more dependable than I expected. Take this; you have earned it. Roubles, medicine, and a star's sincere thanks. Do not get too proud—this only brings me a step closer to trusting you completely.
 
-But... that audience hiding in the shadows finally seems willing to show themselves. In the next act a new guest will appear. Go and meet them, my dear partner. As for who they are—hm, I am under no obligation to reveal that.
+But... do not relax too soon. The next act will not be as easy as a tea party. There are two stubborn headaches even I find troublesome. Do not misunderstand—it is not as if I cannot do without you... It is just that, this time, I truly need a partner I can trust. Come back to me, and I will hand you the commission myself. Do not keep me waiting too long, my dear partner.
 """;
 
     private const string ZhDecline = "没关系，信任本来就需要时间。我等你。";

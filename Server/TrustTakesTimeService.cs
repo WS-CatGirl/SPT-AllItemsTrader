@@ -391,23 +391,7 @@ internal sealed class TrustTakesTimeService
 
     private List<string> CollectFirearms()
     {
-        var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var pair in _templateTable.Items)
-        {
-            var item = pair.Value;
-            if (item is null || !FirstContactRules.IsFirearmTemplate(item.Type, item.Properties?.WeapClass))
-            {
-                continue;
-            }
-
-            var id = pair.Key.ToString();
-            if (!string.IsNullOrWhiteSpace(id))
-            {
-                ids.Add(id);
-            }
-        }
-
-        return ids.OrderBy(id => id, StringComparer.OrdinalIgnoreCase).ToList();
+        return FirearmTemplateScanner.Collect(_templateTable);
     }
 
     private static Quest BuildQuest(IReadOnlyList<string> firearms)
@@ -502,18 +486,6 @@ internal sealed class TrustTakesTimeService
         {
             successRewards.Add(BuildItemReward(320 + i, 420 + i, TrustTakesTimeRules.EtgChangeTemplateId, 1d, 1));
         }
-
-        successRewards.Add(new Reward
-        {
-            Id = LocalId(330),
-            Type = RewardType.TraderUnlock,
-            Target = TrustTakesTimeRules.ChenTraderId,
-            IsHidden = false,
-            Unknown = false,
-            IsEncoded = false,
-            GameMode = new[] { "regular", "pve" },
-            AvailableInGameEditions = new HashSet<string>(),
-        });
 
         return new Quest
         {

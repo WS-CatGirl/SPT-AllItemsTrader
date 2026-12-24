@@ -26,7 +26,6 @@ public static class TrustTakesTimeRules
     public const string QuestId = "f1c057a1c7e14b679a0b0002";
     public const string PrerequisiteQuestId = FirstContactRules.QuestId;
     public const string FurinaTraderId = "50a657066b26143f24f86f09";
-    public const string ChenTraderId = "60cbe772fe891e0c2ad159c7";
     public const string SidecarModKey = "furina-trader-trust-takes-time";
     public const string LocalIdPrefix = "f1c057a1c7e14b679a0b";
     public const int LocalIdMaxSuffix = 9999;

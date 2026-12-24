@@ -6,17 +6,17 @@
 
 ## 1. 当前状态
 
-- 验收对象：**`18a5953059ce66dced8de4d04206215f235e8cbb`**（`feat/first-contact` 分支上的提交）。它包含已通过 PR #5 合入的 `feat/trust-takes-time` 工作（`b766790` 的 `bigmap` 修复以及此前的主线 02、私信和审查跟进）。PR #6 已于 2026-12-23T16:50:23Z 合并入 `main`（merge commit `4441d9adae1f9c2ed1db4a8967b5419a83d6d12e`，合并人 WS-CatGirl；PR #7 随后合入）。`main` 在 `18a5953` 之后还有服务端文案、测试与文档的审查跟进提交，尚未重新部署，也没有它们的新构建实机验收记录；本文件第 2–3 节的离线与实机结果仍对应 `18a5953`。
+- 验收对象：**`18a5953059ce66dced8de4d04206215f235e8cbb`**（`feat/first-contact` 分支上的提交）。它包含已通过 PR #5 合入的 `feat/trust-takes-time` 工作（`b766790` 的 `bigmap` 修复以及此前的主线 02、私信和审查跟进）。PR #6 已于 2026-12-23T16:50:23Z 合并入 `main`（merge commit `4441d9adae1f9c2ed1db4a8967b5419a83d6d12e`，合并人 WS-CatGirl；PR #7 随后合入）。`main` 在 `18a5953` 之后还有服务端文案、测试与文档的审查跟进提交，尚未重新部署，也没有它们的新构建实机验收记录；本文件第 3 节的实机结果仍对应 `18a5953`。**当前 `feat/trust-takes-time-02` 分支（未合并、未部署、未实机验收）新增主线 03《信任是需要时间的-02》并移除主线 02 的陈千语 `TraderUnlock`；本分支只有离线验证结果（见第 2 节），不改变下面 `18a5953` 的历史验收结论。**
 - 2026-12-23 21:56（UTC+8），在用户授权、停止进程并完成备份后，将 `18a5953` 的服务端 Release 构建部署到本机：服务端 DLL 154,624 字节，SHA-256 `406CB8BDF5701D9B1091D72407D9034F7EAA698F3C7340D3482ADAA0BC7C3675`。客户端源码自 2026-12-22 的构建以来未改动，继续使用当时安装的 DLL（SHA-256 `79740AF03984E81E423417C58170DAAD630597C0A28F8FB0F2ECB76316043943`）。运行时 `Data/config.jsonc` 保持 `B069310ABC501FFFB5AFD1FCC297D6E631CDF18436E562659891607BBBF9DF53`，未被仓库默认配置覆盖。
 - 部署备份：`E:\Escape From Takov\work\backup\trust-takes-time-bigmap-18a5953-20261223-215642`。
 - **用户实机验收结论：通过。** 2026-12-23，用户在新档上确认主线 01、主线 02、陈千语原生解锁与跳蚤市场锁定边界均通过；**关键原生流程没有使用 Skipper 跳过**。更早使用 Skipper 推进测试的记录仅作辅助，不计为原生流程验收。
-- 当前新档解锁链只实现到 **芙宁娜 → 陈千语**。洛茜与刻俄柏的解锁任务尚未实现。
+- 已安装的 `18a5953` 构建中，新档解锁链为 **芙宁娜 → 陈千语**（历史验收对象）；当前 `feat/trust-takes-time-02` 分支的新档只由《初次联系》解锁芙宁娜，完成主线 02、03 均不解锁任何商人，陈千语、洛茜与刻俄柏的解锁任务尚未实现。
 
-## 2. 离线验证（2026-12-24 复跑）
+## 2. 离线验证（当前分支 `feat/trust-takes-time-02`，2026-12-24）
 
 - `dotnet build .\FurinaTrader.Server.csproj -c Release`：通过，0 warning / 0 error。
 - `dotnet build .\FurinaTrader.Client.csproj -c Release`：通过，0 warning / 0 error。
-- `dotnet run --project .\tests\FurinaTrader.Tests\FurinaTrader.Tests.csproj -c Release`：**15 passed / 0 failed**。覆盖任务模板、空条件桶回归、奖励与解锁边界、Boss/枪械判定、`bigmap`/大小写/储备站隔离、手交来源校验、侧车默认根目录等。
+- `dotnet run --project .\tests\FurinaTrader.Tests\FurinaTrader.Tests.csproj -c Release`：**18 passed / 0 failed**。覆盖任务模板、空条件桶回归、奖励与解锁边界、Boss/枪械判定、`bigmap`/大小写/储备站隔离、手交来源校验、侧车默认根目录，以及主线 03 的击杀数值、`Weapon` 语义、Boss 角色精确匹配、奖励清单、中英文文案与主线 02 移除 `TraderUnlock` 等回归。
 - `python .\tools\check_catalog.py`：通过。
 - `git diff --check`：通过（仅有 LF/CRLF 换行提示，没有空白错误）。
 - 早前的只读 SPT 元数据核对确认 `HandlePostRaidPmc` 第 4 个参数（索引 3）名称是 `isDead`，第 5、6 个是 `isSurvived`、`isTransfer`；来源补丁安装前会按名称校验这 8 个参数，失败时只禁用任务 02，不阻断其他功能。
@@ -38,7 +38,7 @@
 - **真实海关 FiR 来源**：用户在成功撤离的真实海关战局带出指定 FiR 物资后，来源侧车 `SPT_Runtime\user\profileData\<profileId>\furina-trader-trust-takes-time.json` 的 `QualifiedCounts` 出现正增量。2026-12-24 凌晨只读核对本机测试档侧的侧车：`Version = 1`，`QualifiedCounts["5448fee04bdc2dbc018b4567"] = 3`（0.6 升瓶装水 ×3）。
 - 正常手动 `HandoverQuest` 通过来源校验；库存或合格数量不足时请求被拒绝，且不会吞掉物品。
 - 储备站限定、带 `WeapClass` 枪械的 Scav / PMC / Glukhar 击杀目标计数正常，任务可以完成。
-- 首次奖励正确：300,000 卢布、4,000 EXP、芙宁娜声望 +0.03、Grizzly ×2、eTG-change ×2；陈千语的**原生 `TraderUnlock`** 首次完成时正常触发且只触发一次。重复发奖与负面边界测试通过；重登后进度保留。
+- 首次奖励正确：300,000 卢布、4,000 EXP、芙宁娜声望 +0.03、Grizzly ×2、eTG-change ×2；陈千语的**原生 `TraderUnlock`** 首次完成时正常触发且只触发一次（以上为 `18a5953` 历史构建结果）。重复发奖与负面边界测试通过；重登后进度保留。**当前分支已移除该 `TraderUnlock`，首次完成不再解锁陈千语；此变化尚未部署或实机验收。**
 
 ### 3.3 跳蚤市场锁定边界
 
@@ -56,7 +56,7 @@
 ## 5. 历史修复摘要
 
 - 空 `Started` / `Success` 条件桶曾使客户端把未接取任务显示为“进行中”；已移除空桶并新增回归。
-- 旧构建曾在完成后错误解锁陈千语；当前主线 01 奖励不含 `TraderUnlock`，陈千语只由主线 02 首次完成解锁。
+- 旧构建曾在主线 01 完成后错误解锁陈千语；主线 01 奖励不含 `TraderUnlock`。历史 `18a5953` 构建中，主线 02 首次完成曾通过原生 `TraderUnlock` 解锁陈千语；当前 `feat/trust-takes-time-02` 分支已移除该奖励，完成主线 02 与新增的主线 03 均不解锁任何商人（陈千语的解锁任务尚未实现）。
 - 任务面板默认图、中英文条件文案已补齐；AFAK/Propital/Grizzly/eTG-change 不可堆叠，因此各为多条独立奖励，不是重复发放。
 - 来源侧车默认根使用 `AppContext.BaseDirectory\user\profileData`，相对服务端程序目录而不依赖进程 CWD；安装来源补丁前按名称校验 `HandlePostRaidPmc` 的 8 个参数。
 - 海关地点条件使用真实 SPT 地点 ID `bigmap`（显示名 `Customs`），并覆盖大小写与 `RezervBase` 隔离回归。
