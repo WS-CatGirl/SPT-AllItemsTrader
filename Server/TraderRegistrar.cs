@@ -79,6 +79,7 @@ internal sealed class TraderRegistrar
 
                 FirstContactTexts.Apply(data, language);
                 TrustTakesTimeTexts.Apply(data, language);
+                TrustTakesTime02Texts.Apply(data, language);
 
                 return data;
             });

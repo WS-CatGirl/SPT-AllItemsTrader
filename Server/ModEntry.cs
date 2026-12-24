@@ -41,6 +41,7 @@ public sealed class ModEntry : IOnLoad
     private readonly PricePatchInstaller _pricePatchInstaller;
     private readonly FirstContactService _firstContactService;
     private readonly TrustTakesTimeService _trustTakesTimeService;
+    private readonly TrustTakesTime02Service _trustTakesTime02Service;
 
     public ModEntry(
         ISptLogger<ModEntry> logger,
@@ -92,6 +93,10 @@ public sealed class ModEntry : IOnLoad
             profileHelper,
             eventOutputHolder,
             httpResponseUtil);
+        _trustTakesTime02Service = new TrustTakesTime02Service(
+            logger,
+            templateTable,
+            profileHelper);
     }
 
     public Task OnLoadAsync(CancellationToken cancellationToken)
@@ -212,7 +217,31 @@ public sealed class ModEntry : IOnLoad
             return;
         }
 
-        _trustTakesTimeService.Register();
+        if (!_trustTakesTimeService.Register())
+        {
+            _logger.Warning(
+                "[Furina-Trader] Trust Takes Time - 01 was not registered; Trust Takes Time - 02 is skipped for this run.",
+                null);
+            return;
+        }
+
+        // Quest 03 only needs its own GetClientQuests filter. Validate and
+        // install it fail-soft: a missing target disables only TTT-02 and keeps
+        // TTT-01, First Contact, the four traders and normal offers available.
+        if (!ServerPatchManager.InstallTrustTakesTime02VisibilityPatch(_trustTakesTime02Service, _logger))
+        {
+            _logger.Warning(
+                "[Furina-Trader] Trust Takes Time - 02 feature disabled for this run; Trust Takes Time - 01 and traders remain available.",
+                null);
+            return;
+        }
+
+        if (!_trustTakesTime02Service.Register())
+        {
+            _logger.Warning(
+                "[Furina-Trader] Trust Takes Time - 02 was not registered; Trust Takes Time - 01 and traders remain available.",
+                null);
+        }
     }
 
     /// <summary>

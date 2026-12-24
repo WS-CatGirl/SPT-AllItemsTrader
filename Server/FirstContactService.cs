@@ -231,24 +231,7 @@ internal sealed class FirstContactService
 
     private List<string> CollectFirearms()
     {
-        var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var pair in _templateTable.Items)
-        {
-            var item = pair.Value;
-            if (item is null ||
-                !FirstContactRules.IsFirearmTemplate(item.Type, item.Properties?.WeapClass))
-            {
-                continue;
-            }
-
-            var id = pair.Key.ToString();
-            if (!string.IsNullOrWhiteSpace(id))
-            {
-                ids.Add(id);
-            }
-        }
-
-        return ids.OrderBy(id => id, StringComparer.OrdinalIgnoreCase).ToList();
+        return FirearmTemplateScanner.Collect(_templateTable);
     }
 
     private static Quest BuildQuest(IReadOnlyList<string> firearms)
