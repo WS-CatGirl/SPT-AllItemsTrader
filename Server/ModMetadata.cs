@@ -25,7 +25,7 @@ public record ModMetadata : IModMetadata
     public ModMetadata()
     {
         Version = new Version(FurinaTrader.Shared.FurinaConstants.ModVersion, false);
-        SptVersion = new Range("~4.1.0", false);
+        SptVersion = new Range("~5.0.0", false);
         Incompatibilities = new List<string>();
         Url = FurinaTrader.Shared.FurinaConstants.ModUrl;
     }
