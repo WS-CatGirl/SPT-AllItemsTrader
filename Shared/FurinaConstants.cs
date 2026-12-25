@@ -25,5 +25,5 @@ public static class FurinaConstants
     public const string KeiTraderId = "60cbe772fe891e0c2ad159c7";
     public const string CeoboTraderId = "964f0c4187f5d341b97fe368";
 
-    public const string SiccKeyCount = "241";
+    public const string SiccKeyCount = "268";
 }

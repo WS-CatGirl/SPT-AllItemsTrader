@@ -3,10 +3,10 @@
   // no SICC template, no traders, no offers and no unpack handler are installed.
   "enabled": true,
 
-  // false: sell the bundled SPT 4.1.6 baseline catalogue and baseline prices.
+  // false: sell the bundled SPT 5.0.0 baseline catalogue and baseline prices.
   // true: rebuild the catalogue and prices from the live templates, default
   //       presets and price tables after other mods have loaded. The All-Keys
-  //       SICC still grants the fixed baseline set of 241 keys.
+        //       SICC still grants the fixed baseline set of 268 keys.
   "enable_mode_items": false,
 
   // Purchase price: base roubles for a node with no priceOverride and no

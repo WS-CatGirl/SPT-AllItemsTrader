@@ -46,7 +46,7 @@ internal sealed class CatalogService
         }
 
         _logger.Info(
-            "[Furina-Trader] Catalogue mode: bundled 4.1.6 baseline snapshot (enable_mode_items=false).",
+            "[Furina-Trader] Catalogue mode: bundled 5.0.0 baseline snapshot (enable_mode_items=false).",
             null);
         var path = Path.Combine(dataDir, "catalog.json");
         CatalogDocument? catalog;

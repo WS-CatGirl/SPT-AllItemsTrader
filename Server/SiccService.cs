@@ -126,7 +126,7 @@ internal sealed class SiccService
             if (!_inventoryHelper.CanPlaceItemsInInventory(sessionId, keyLists))
             {
                 _logger.Info(
-                    "[Furina-Trader] Unpack cancelled: the stash has not enough free space for 241 keys; SICC kept.",
+                "[Furina-Trader] Unpack cancelled: the stash has not enough free space for 268 keys; SICC kept.",
                     null);
                 AppendError(
                     output,
@@ -167,7 +167,7 @@ internal sealed class SiccService
                 else
                 {
                     _logger.Error(
-                        $"[Furina-Trader] Post-add validation failed (expected 241 keys, added {added.Count}, distinct templates {addedTemplates.Count}); rolling back and keeping the SICC.",
+            $"[Furina-Trader] Post-add validation failed (expected 268 keys, added {added.Count}, distinct templates {addedTemplates.Count}); rolling back and keeping the SICC.",
                         null);
                     AppendError(
                         output,
@@ -220,7 +220,7 @@ internal sealed class SiccService
                 k => _templateTable.Items.ContainsKey(new MongoId(k))))
         {
             _logger.Error(
-                "[Furina-Trader] sicc-keys.json must contain exactly 241 distinct known key template ids.",
+            "[Furina-Trader] sicc-keys.json must contain exactly 268 distinct known key template ids.",
                 null);
             return false;
         }

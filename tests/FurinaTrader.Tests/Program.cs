@@ -20,7 +20,7 @@ internal static class Program
         Run("pricing fallback and rounding chain", TestPricingRules);
         Run("four-trader classification", TestTraderRouting);
         Run("catalog topology integrity", TestCatalogTopology);
-        Run("241-key uniqueness", TestSiccKeys);
+        Run("268-key uniqueness", TestSiccKeys);
         Run("SICC rollback conditions", TestSiccRollback);
         Run("First Contact trigger boundaries", TestFirstContactTrigger);
         Run("First Contact targets and rewards", TestFirstContactObjectivesAndRewards);
@@ -181,8 +181,8 @@ internal static class Program
                 File.ReadAllText(path),
                 RuntimeConfig.JsonOptions)
             ?? throw new InvalidOperationException("sicc-keys.json did not deserialize");
-        Check(sicc.KeyCount == SiccRules.ExpectedKeyCount, "keyCount must be 241");
-        Check(sicc.Keys.Count == SiccRules.ExpectedKeyCount, "keys must contain 241 entries");
+        Check(sicc.KeyCount == SiccRules.ExpectedKeyCount, "keyCount must be 268");
+        Check(sicc.Keys.Count == SiccRules.ExpectedKeyCount, "keys must contain 268 entries");
         Check(
             sicc.Keys.Distinct(StringComparer.OrdinalIgnoreCase).Count() == SiccRules.ExpectedKeyCount,
             "all key template ids must be distinct");

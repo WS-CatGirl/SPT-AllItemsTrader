@@ -14,18 +14,18 @@
 
 ## 两种目录模式与模组加载时机
 
-- **基准快照模式（`enable_mode_items=false`，默认）**：目录由开发时的脚本按本机 SPT 4.1.6 基准 `items.json`、`prices.json`、`handbook.json`、`globals.json` 生成并随包分发。服务端只读 `Data\catalog.json`，不会扫描其他模组的内容。启动时仍会检查目录内每个节点的模板 ID 是否存在于当前模板表；某根商品所需的模板已被移除时整根跳过并计入 `skippedMissingTemplate`。
+- **基准快照模式（`enable_mode_items=false`，默认）**：目录由开发时的脚本按本机 SPT 5.0.0 基准 `items.json`、`prices.json`、`handbook.json`、`globals.json` 生成并随包分发。服务端只读 `Data\catalog.json`，不会扫描其他模组的内容。启动时仍会检查目录内每个节点的模板 ID 是否存在于当前模板表；某根商品所需的模板已被移除时整根跳过并计入 `skippedMissingTemplate`。
 - **实时扫描模式（`enable_mode_items=true`）**：服务端在 `OnLoadOrder.TraderRegistration + 99999`（`399999`）的加载时机扫描**当下的** `TemplateTable`、`PresetHelper.GetDefaultPresets()`（默认武器 + 默认装备预设）与实时价格表，然后按相同规则生成商品树，并用同一套 `TraderDefinitions.Classify` 规则把实时根商品分到四位商人。它只反映扫描时已经注册的内容；其它模组若在本模组之后才注册模板、预设或价格，不会被本次扫描看到。目录不会热更新或按需重建；改变模组组合后请重启服务端。实时模式不是对所有模组的兼容性保证，尤其是会改动基准模板/预设在运行期保持可变的内容模组。
 
 ### 其他模组新增的物品会加入吗？
 
-默认基准模式不会：只读随包的 4.1.6 基准 `catalog.json`，不扫描、不合并、不热更新。`enable_mode_items=true` 时，服务端在启动的 `399999` 时机读取**当时**的模板表、默认预设与价格表并重建目录：届时已经注册且满足「`_type=Item` 且 prefab 路径非空」的模板会进入目录；其默认武器/装备预设、槽位插板、弹药包补全与价格也随之读取实时数据。扫描之后才注册的模组内容不会被看到，运行时对模板/预设/价格的后续修改也不会触发重建。该模式只影响本模组自己的报价，不会修改其他模组；完整兼容性取决于各模组的加载时机与数据，尚未实机验证。实时新增的根商品同样按厂商父链归入四位商人；不属于任何特定父链的归刻俄柏。
+默认基准模式不会：只读随包的 5.0.0 基准 `catalog.json`，不扫描、不合并、不热更新。`enable_mode_items=true` 时，服务端在启动的 `399999` 时机读取**当时**的模板表、默认预设与价格表并重建目录：届时已经注册且满足「`_type=Item` 且 prefab 路径非空」的模板会进入目录；其默认武器/装备预设、槽位插板、弹药包补全与价格也随之读取实时数据。扫描之后才注册的模组内容不会被看到，运行时对模板/预设/价格的后续修改也不会触发重建。该模式只影响本模组自己的报价，不会修改其他模组；完整兼容性取决于各模组的加载时机与数据，尚未实机验证。实时新增的根商品同样按厂商父链归入四位商人；不属于任何特定父链的归刻俄柏。
 
 ## 跳蚤市场卖家与前置条件
 
 - 四位商人在注册成功后会确保其 ID 存在于 `RagfairConfig.Traders`：表里没有才写入；已有相同 ID 时保留原值并写一条 warning，不覆盖其他模组的配置。成功日志会列出四个卖家 ID（`rossi=…, furina=…, kei=…, ceobo=…`）。
 - SPT 的 `RagfairServer` 会在启动（`RagfairCallbacks.OnLoad`，晚于本模组的加载时点）和每次补货时从交易商报价生成跳蚤报价；因此 `enable_mode_items=true` 收录的模组物品同样可在跳蚤市场按物品搜索到。
-- **跳蚤市场前置条件**：上述跳蚤报价能否出现还取决于 SPT 的 `ragfair.json`。本模组不修改该文件；本机 SPT 4.1.6 默认 `dynamic.blacklist.traderItems=false`，此时交易商报价不会按物品的 `CanSellOnRagfair` 标志再次过滤。若把它设为 `true`，SPT 的 `RagfairOfferGenerator.GenerateFleaOffersForTrader` 会跳过 `CanSellOnRagfair != true` 的交易商报价（本模组的跳蚤禁售品和全钥匙 SICC 就属于这类）；这不会影响商人的普通报价列表。排查跳蚤缺货前请先确认这个开关。
+- **跳蚤市场前置条件**：上述跳蚤报价能否出现还取决于 SPT 的 `ragfair.json`。本模组不修改该文件；本机 SPT 5.0.0 默认 `dynamic.blacklist.traderItems=false`，此时交易商报价不会按物品的 `CanSellOnRagfair` 标志再次过滤。若把它设为 `true`，SPT 的 `RagfairOfferGenerator.GenerateFleaOffersForTrader` 会跳过 `CanSellOnRagfair != true` 的交易商报价（本模组的跳蚤禁售品和全钥匙 SICC 就属于这类）；这不会影响商人的普通报价列表。排查跳蚤缺货前请先确认这个开关。
 - 跳蚤禁售品（`CanSellOnRagfair=false`）不是本模组的过滤或调价条件：可用根商品仍会正常上架并按父链分流，定价见 [配置与定价 FAQ](configuration.md#配置与定价-faq)。
 - 若某种商品未出现在跳蚤市场，先检查 `dynamic.blacklist.traderItems` 是否为 `false`，以及日志里是否有 `ragfair-no_trader_assorts_cant_generate_flea_offers` 或含 `flea` 的 warning。
 

@@ -490,7 +490,6 @@ internal sealed class TrustTakesTimeService
         return new Quest
         {
             Id = QuestKey,
-            QuestName = "Trust Takes Time - 01",
             Name = questKey + " name",
             Description = questKey + " description",
             Note = questKey + " note",
@@ -509,12 +508,13 @@ internal sealed class TrustTakesTimeService
             AcceptanceAndFinishingSource = "eft",
             ProgressSource = "eft",
             GameModes = new List<string> { "regular", "pve" },
+            RankingModes = new List<string>(),
+            ArenaLocations = new List<string>(),
             Restartable = false,
             CanShowNotificationsInGame = true,
             InstantComplete = false,
             SecretQuest = false,
             IsKey = false,
-            KeyQuest = false,
             Status = 0,
             // Do not add empty "Started" or "Success" condition lists here.
             // The client treats an empty condition bucket as already satisfied

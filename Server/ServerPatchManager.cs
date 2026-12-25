@@ -217,7 +217,7 @@ internal static class ServerPatchManager
                     typeof(EndLocalRaidRequestData),
                     typeof(string),
                 });
-            // Harmony binds these arguments positionally. Verify the SPT 4.1.6 names as well as
+            // Harmony binds these arguments positionally. Verify the SPT 5.0.0 parameter names as well as
             // the types above, so a future reordering degrades only quest 02 instead of misreading isDead.
             PatchDiagnostics.RequireParameterNames(
                 target,

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build Furina-Trader's baseline catalog from a local SPT 4.1.6 database.
+"""Build Furina-Trader's baseline catalog from a local SPT 5.0.0 database.
 
 This script is a development tool. The generated JSON files are committed, so
 the mod never needs the game database at runtime. It only reads templates and
@@ -30,7 +30,7 @@ SICC_TRADER_ID = "bae2ba4b12f0eb254c80af7e"
 ORIGINAL_SICC_TPL = "5d235bb686f77443f4331278"
 RANDOM_LOOT_CONTAINER_NODE_TPL = "62f109593b54472778797866"
 
-# Base classes from EFT 0.16.9.5 / SPT 4.1.6.
+# Base classes from EFT 1.3.5.1 / SPT 5.0.0.
 BASE_WEAPON = "5422acb9af1c889c16000029"
 BASE_ARMOR = "5448e54d4bdc2dcc718b4568"
 BASE_HEADWEAR = "5a341c4086f77401f2541505"
@@ -152,7 +152,7 @@ def build_locked_plate_nodes(
     """Build the implicit built-in plate children of a bare armour template.
 
     Only the first filter of each slot is considered, matching the baseline
-    data layout used by the 4.1.6 client. Preset-covered armour already carries
+    data layout used by the 5.0.0 client. Preset-covered armour already carries
     its plates and must not call this helper.
     """
     nodes: list[dict[str, Any]] = []
@@ -342,8 +342,9 @@ def main() -> int:
     for key_tpl in keys:
         props = item_templates[key_tpl].get("_props") or {}
         if props.get("Width") != 1 or props.get("Height") != 1:
-            # 4.1.6 contains one 1x2 key (item_key_labyrinth_torch). It still has
-            # to be granted; the one-shot grant does not depend on a 25-cell grid.
+            # The baseline contains one 1x2 key (item_key_labyrinth_torch). It
+            # still has to be granted; the one-shot grant does not depend on a
+            # 25-cell grid.
             non_1x1_keys.append(key_tpl)
 
     complete_listings = sum(
@@ -351,7 +352,7 @@ def main() -> int:
     )
     catalog = {
         "schemaVersion": 1,
-        "source": "SPT 4.1.6 baseline items.json / prices.json / handbook.json / globals.json",
+        "source": "SPT 5.0.0 baseline items.json / prices.json / handbook.json / globals.json",
         "counts": {
             "templatesTotal": len(items),
             "itemTemplates": len(item_templates),

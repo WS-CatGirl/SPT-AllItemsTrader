@@ -213,7 +213,6 @@ internal sealed class TrustTakesTime02Service
         return new Quest
         {
             Id = QuestKey,
-            QuestName = "Trust Takes Time - 02",
             Name = questKey + " name",
             Description = questKey + " description",
             Note = questKey + " note",
@@ -232,12 +231,13 @@ internal sealed class TrustTakesTime02Service
             AcceptanceAndFinishingSource = "eft",
             ProgressSource = "eft",
             GameModes = new List<string> { "regular", "pve" },
+            RankingModes = new List<string>(),
+            ArenaLocations = new List<string>(),
             Restartable = false,
             CanShowNotificationsInGame = true,
             InstantComplete = false,
             SecretQuest = false,
             IsKey = false,
-            KeyQuest = false,
             Status = 0,
             // Do not add empty "Started" or "Success" condition lists here.
             // The client treats an empty condition bucket as already satisfied
@@ -293,7 +293,7 @@ internal sealed class TrustTakesTime02Service
                         CompareMethod = ">=",
                         Value = 1,
                         Target = new ListOrT<string>(null!, target),
-                        // SPT 4.1.6 only requires a weapon match when this set
+                        // SPT only requires a weapon match when this set
                         // is present. Omitting it (null) leaves Killa/Tagilla
                         // kills open to any weapon or method; Scav/PMC keep
                         // the live firearm template set from First Contact.

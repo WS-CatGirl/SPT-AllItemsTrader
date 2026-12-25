@@ -11,7 +11,7 @@ public sealed class ModConfig
     [JsonPropertyName("enabled")]
     public bool Enabled { get; set; } = true;
     /// <summary>
-    /// false: bundled 4.1.6 baseline snapshot; true: build from the live
+    /// false: bundled 5.0.0 baseline snapshot; true: build from the live
     /// template/preset/price tables after other mods have loaded.
     /// </summary>
     [JsonPropertyName("enable_mode_items")]

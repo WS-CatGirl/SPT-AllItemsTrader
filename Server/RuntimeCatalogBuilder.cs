@@ -12,7 +12,7 @@ using SPTarkov.Server.Core.Models.Spt.Tables;
 namespace FurinaTrader.Server;
 
 /// <summary>
-/// Builds the trader catalogue from the live 4.1.6 template/preset/price tables.
+/// Builds the trader catalogue from the live 5.0.0 template/preset/price tables.
 /// It mirrors the rules used by tools/generate_catalog.py for the bundled
 /// baseline snapshot, but only relies on public SPT server APIs and runs after
 /// other mods have registered their content.

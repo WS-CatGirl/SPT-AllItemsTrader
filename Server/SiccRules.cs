@@ -5,11 +5,11 @@ using System.Linq;
 namespace FurinaTrader.Server;
 
 /// <summary>
-/// Pure rules for the fixed 241-key All-Keys SICC and its all-or-nothing unpack.
+/// Pure rules for the fixed 268-key All-Keys SICC and its all-or-nothing unpack.
 /// </summary>
 internal static class SiccRules
 {
-    public const int ExpectedKeyCount = 241;
+    public const int ExpectedKeyCount = 268;
 
     public static bool ValidateKeys(
         IReadOnlyCollection<string> keys,
